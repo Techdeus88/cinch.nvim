@@ -119,18 +119,31 @@ local function message(s, room)
   end
 end
 
---- The footer's line, `width` cells, centered: the text being typed on a banner, else
---- the global message, else how many plugins are selected. The keys are on the ? screen.
+--- The footer's line, `width` cells, centered: the text being typed on a banner, else how
+--- many plugins are selected, on a banner, then the global message. The keys are on the ?
+--- screen.
 ---@param width integer
 ---@param s cinch.ui.Shape
 ---@return { [1]: string, [2]?: string }[]
 function M.footer(width, s)
-  local line = s.input and banner(vim.trim(s.input), width) or message(s, math.max(0, width - 2))
-  if not line and s.marked > 0 then
-    line = banner(('%d selected'):format(s.marked), width)
+  local line = {}
+  if s.input then
+    line = banner(vim.trim(s.input), width)
+  else
+    if s.marked > 0 then
+      line = banner(('%d selected'):format(s.marked), width)
+    end
+    local gap = #line > 0 and 1 or 0
+    local msg = message(s, math.max(0, width - 2 - cells(line) - gap))
+    if msg and #msg > 0 then
+      vim.list_extend(line, gap > 0 and { { ' ' } } or {})
+      vim.list_extend(line, msg)
+    end
   end
-  line = line or {}
-  return vim.list_extend({ { (' '):rep(math.max(0, math.floor((width - cells(line)) / 2))) } }, line)
+  local room = math.max(0, width - cells(line))
+  local out = vim.list_extend({ { (' '):rep(math.floor(room / 2)) } }, line)
+  out[#out + 1] = { (' '):rep(room - math.floor(room / 2)) }
+  return out
 end
 
 --- The configs of the backdrop, the header, the list, the pane and the footer, for `s`.

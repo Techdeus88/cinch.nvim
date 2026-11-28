@@ -158,8 +158,13 @@ H.after_startup(function()
       end, sel)
     ),
     { '2 selected' },
-    'with nothing under way, the footer counts the selection, on a banner'
+    'the footer counts the selection, on a banner'
   )
+  local side = table.concat(vim.tbl_map(function(c)
+    return c[1]
+  end, layout.footer(148, vim.tbl_extend('force', shape, { marked = 2, notice = { text = 'hi', level = 2 } }))))
+  H.eq(vim.trim(side):find('2 selected .* hi$') ~= nil, true, 'and a message beside it: ' .. side)
+  H.eq(vim.fn.strdisplaywidth(side), 148, 'the footer line fills its window')
 
   local u = require('cinch.features.updates')
   H.eq(u.checking, true, 'opening starts an update check')
