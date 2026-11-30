@@ -42,14 +42,19 @@ local function tops_of(p)
   if not on_disk(p) then
     return guess_tops(p)
   end
-  local res = {}
+  local res, seen = {}, {}
   local lua = vim.fs.joinpath(dir_of(p), 'lua')
   for entry, kind in vim.fs.dir(lua) do
     if kind == 'link' then
       local stat = uv.fs_stat(vim.fs.joinpath(lua, entry))
       kind = stat and stat.type or kind
     end
-    res[#res + 1] = kind == 'file' and entry:match('^(.+)%.%w+$') or entry
+    -- `neo-tree.lua` beside `neo-tree/` is one module, not two.
+    local top = kind == 'file' and entry:match('^(.+)%.%w+$') or entry
+    if not seen[top] then
+      seen[top] = true
+      res[#res + 1] = top
+    end
   end
   return res
 end

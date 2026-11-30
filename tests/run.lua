@@ -128,6 +128,11 @@ vim.api.nvim_create_user_command('ArgyGo', function(a) vim.g.argy = a.args end, 
   -- Two plugins that provide one module.
   ['dup-first'] = { ['lua/dupmod.lua'] = "return { from = 'first' }" },
   ['dup-second'] = { ['lua/dupmod.lua'] = "return { from = 'second' }" },
+  -- A module as a file and a folder beside it, the way neo-tree.nvim ships one.
+  ['twin.nvim'] = {
+    ['lua/twin.lua'] = 'return { top = true }',
+    ['lua/twin/defaults.lua'] = 'return { defaults = true }',
+  },
 }
 
 local function sh(cmd, cwd)
