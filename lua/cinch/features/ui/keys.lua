@@ -9,13 +9,13 @@ local api = vim.api
 local M = {}
 
 ---@class cinch.ui.Window what the keys need from the window
----@field ui table its state: view, tall, even, help, selected, canvas, list, ctx
+---@field ui table its state: view, tall, even, details, help, selected, canvas, list, ctx
 ---@field views string[]
 ---@field render fun()
 ---@field redraw fun()
----@field fetch_info fun()
 ---@field read_orphans fun()
 ---@field scroll_pane fun(down: boolean)
+---@field has_pane fun(): boolean the view on show has a details pane
 ---@field find_spec_line fun(p: cinch.Plugin)
 ---@field newest fun() put the cursor on the last line
 ---@field open fun(view?: string)
@@ -183,6 +183,7 @@ function M.make(w)
     end
   end
 
+  --- On a section title, fold or open it; on a row, show or hide the details pane.
   local function fold()
     local line = api.nvim_win_get_cursor(ui.list)[1]
     local key = ui.canvas and ui.canvas.sections[line]
@@ -190,6 +191,9 @@ function M.make(w)
       ui.ctx.folded[key] = not ui.ctx.folded[key] or nil
       w.render()
       api.nvim_win_set_cursor(ui.list, { math.min(line, api.nvim_buf_line_count(api.nvim_win_get_buf(ui.list))), 0 })
+    elseif ui.canvas and ui.canvas.rows[line] and w.has_pane() then
+      ui.details = not ui.details
+      w.render()
     end
   end
 
@@ -294,7 +298,7 @@ function M.make(w)
     {
       { '<CR>' },
       fold,
-      'fold or open the section under the cursor',
+      'toggle details',
     },
     { { '/' }, filter, 'filter by name, or the log by text; empty clears it' },
     { { '1' }, show(1), 'show all plugins' },
@@ -443,9 +447,7 @@ function M.make(w)
     {
       { 'r' },
       function()
-        ui.ctx.info = {}
         w.read_orphans()
-        w.fetch_info()
         w.render()
       end,
       'read what vim.pack knows again',
@@ -483,13 +485,17 @@ function M.make(w)
     {
       { '<Esc>' },
       function()
+        if ui.details and w.has_pane() then
+          ui.details = false
+          return w.render()
+        end
         if next(ui.ctx.marked or {}) then
           ui.ctx.marked = {}
           return w.render()
         end
         w.close()
       end,
-      'let go of the selection, or close',
+      'exit/hide details',
       asked = 'no',
     },
   }
@@ -527,7 +533,7 @@ function M.help(width, keys)
   local c = canvas.new(width)
   c:add({ { ' keys', 'CinchSection' } })
   c:blank()
-  c:add({ { '   ' .. canvas.fit('j k', 16), 'CinchKey' }, { 'move between plugins; the pane follows' } })
+  c:add({ { '   ' .. canvas.fit('j k', 16), 'CinchKey' }, { 'move up/down' } })
   for _, k in ipairs(keys) do
     c:add({ { '   ' .. canvas.fit(table.concat(k[1], ' '), 16), 'CinchKey' }, { k[3] } })
   end

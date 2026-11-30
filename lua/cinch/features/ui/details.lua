@@ -81,29 +81,27 @@ end
 
 --- Where the plugin lives and what it is at: its folder, its url, the branch it
 --- follows, the version you asked for when that is not a branch, the commit on
---- disk, and its readme. Branches come from vim.pack.get, read a moment after the
---- plugin is selected.
+--- disk, and its readme. Branches and tags are what vim.pack.get gave the last update
+--- check: none for a plugin installed since.
 ---@param c cinch.ui.Canvas
 ---@param p cinch.Plugin
----@param ctx cinch.ui.Ctx
-local function pane_where(c, p, ctx)
+local function pane_where(c, p)
   local path = p.path or vim.fs.joinpath(require('cinch.pack').dir, p.name)
   local on_disk = vim.uv.fs_stat(path) ~= nil
   if on_disk then
     kv(c, 'dir', { { vim.fn.fnamemodify(path, ':~'), 'CinchLink' } })
   end
   kv(c, 'url', { { p.src, 'CinchLink' } })
-  local info = ctx.info[p.name]
-  local branches = type(info) == 'table' and info.branches or {}
+  local updates = feature('updates')
+  local refs = updates and updates.refs[p.name]
+  local branches = refs and refs.branches or {}
   local version = p.version
   -- The branch it follows: the one you named, or the default when you named none.
   local branch = type(version) == 'string' and vim.list_contains(branches, version) and version
     or version == nil and branches[1]
   if branch then
-    local tags = #(info.tags or {})
+    local tags = #refs.tags
     kv(c, 'branch', { { branch }, { (' · %d tag%s'):format(tags, tags == 1 and '' or 's'), 'CinchMuted' } })
-  elseif type(info) == 'string' then
-    kv(c, 'branch', { { info, 'CinchMuted' } })
   end
   if version ~= nil and not branch then
     kv(c, 'version', { { canvas.value(version) } })
@@ -261,7 +259,7 @@ function M.pane(name, width, ctx)
     end)
   end
   if sec ~= 'disabled' then
-    pane_where(c, p, ctx)
+    pane_where(c, p)
     pane_updates(c, p)
     pane_deps(c, p)
     pane_config(c, p)

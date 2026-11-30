@@ -82,7 +82,7 @@ H.after_startup(function()
 
   -- None of your plugins: no row, no count, no load order.
   local view = require('cinch.features.ui.plugins')
-  local ctx = { folded = {}, tick = 0, info = {}, spec_lines = {} }
+  local ctx = { folded = {}, tick = 0, spec_lines = {} }
   local function list()
     return table.concat(view.list(100, ctx).lines, '\n')
   end

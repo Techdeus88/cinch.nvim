@@ -38,6 +38,23 @@ M.failed = {}
 M.checked_at = nil
 M.checking = false
 
+---@class cinch.Refs
+---@field branches string[] the remote's branches, its default first
+---@field tags string[] newest version first
+
+---@type table<string, cinch.Refs> what vim.pack.get found at the last check, by plugin name
+M.refs = {}
+
+--- Keep what vim.pack.get gave beside the revisions: it runs git for them on every call,
+--- and waits in vim.wait while it does, so nothing else calls it just for these.
+---@param data vim.pack.PlugData[]
+local function keep_refs(data)
+  for _, d in ipairs(data) do
+    M.refs[d.spec.name] = { branches = d.branches or {}, tags = d.tags or {} }
+  end
+  events.emit('Refs', {})
+end
+
 --- git, the way vim.pack runs it: no auto-gc messages, no GIT_DIR from outside.
 ---@param args string[]
 ---@param cwd string
@@ -240,6 +257,7 @@ local function resolve(plugins, opts)
     return finish(plugins, {}, opts, true)
   end
   ---@cast data vim.pack.PlugData[]
+  keep_refs(data)
   with_revs(data, function()
     log(plugins, data, opts)
   end)
@@ -413,6 +431,7 @@ end
 function M.setup(opts)
   M.opts = vim.tbl_extend('force', M.opts, opts or {})
   events.define('Updates') -- { results }: a check finished
+  events.define('Refs') -- {}: M.refs changed
   -- Two fetches in one repo race for its refs, and vim.pack's loses quietly: an update
   -- waits for the check's.
   events.on('PackOpPre', function(d)
@@ -427,6 +446,9 @@ function M.setup(opts)
     if d.kind ~= 'install' and M.results[d.name] then
       M.results[d.name] = nil
       events.emit('Updates', { results = M.results })
+    end
+    if d.kind == 'delete' then
+      M.refs[d.name] = nil
     end
   end)
   schedule()

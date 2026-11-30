@@ -547,8 +547,8 @@ The Lua API, `User Cinch*` events and highlight groups keep their names.
 8. THE WINDOW                                                   *cinch-window*
 
 Four bordered windows at 75% of the editor, over a dark backdrop that dims
-the editor behind it: a header, the list and the details pane beside it, and
-a footer. The cursor stays in the window: moving to an editor window, with a
+the editor behind it: a header, the list, the details pane beside it once you press `<CR>` on a
+row, and a footer. The cursor stays in the window: moving to an editor window, with a
 click or `<C-w>`, comes back to the list, while a prompt or picker a plugin
 opens keeps focus. The header is one line: when Neovim started and when its
 UI came up on the left, such as `startup 42ms · ui 58ms`, the name in the
@@ -572,7 +572,8 @@ the `?` screen.
 
 PLUGINS                                                 *cinch-window-plugins*
 
-The Plugins view is two panes. The list on the left starts with its
+The Plugins view is the list, and the details pane beside it once you ask.
+The list starts with its
 filters, each with its mark and how many plugins it shows:
 `All (64)  ● Loaded (18)  ○ Waiting (39)  ✕ Disabled (7)`, and
 `✗ Failed (1)` while something has failed. `1` to `5` pick one, and the list
@@ -611,7 +612,8 @@ come last, and only when there is something to say: an error, the newest
 line a build is printing, how its last build went (`built in 1.2s` for
 a moment, or `build failed: exit 3` until it builds again), why it is off.
 
-The pane on the right follows the cursor and shows that plugin in full: how
+`<CR>` on a row opens the details pane on the right; it follows the cursor
+until `<CR>` again or `<Esc>` hides it. It shows that plugin in full: how
 and when it loaded, its folder and url, the branch it follows or the version
 you pinned, the commit on disk, its readme, pending commits, its dependencies
 and what needs it, the config and opts it received, the last lines of its
@@ -633,12 +635,13 @@ how many.
 
 TRIGGERS                                               *cinch-window-triggers*
 
-Triggers shows what makes each plugin load, in two panes like Plugins. The
+Triggers shows what makes each plugin load, with a details pane like
+Plugins. The
 list has a row per trigger, grouped into events, filetypes, commands, keys
 and your own, then the schedule: `now`, `later` and dependencies. A row shows
 a light (waiting to fire, fired, or never fired because its plugins loaded
-another way), the trigger, a dot per plugin behind it, and what happened. The
-pane follows the cursor: when that trigger fires in plain words, the `:help`
+another way), the trigger, a dot per plugin behind it, and what happened.
+`<CR>` on a row opens the pane, which follows the cursor: when that trigger fires in plain words, the `:help`
 topic for it, its plugins with their load times and whatever else would load
 them, and for `now` what it cost your startup. `l` loads every plugin still
 waiting on the trigger under the cursor.
@@ -683,9 +686,9 @@ Log shows every step and message, oldest first.
 ------------------------------------------------------------------------------
 KEYS                                                              *cinch-keys*
 
-  `j`, `k`            Move between plugins; the pane follows.
-  `<CR>`              Fold or open the section, or the Profile entry, under
-                    the cursor.
+  `j`, `k`            Move up/down; the details pane, when open, follows.
+  `<CR>`              Toggle details on a row; on a section title, or a
+                    Profile entry, fold or open it.
   `1` - `5`           Show all plugins, or only the loaded, waiting,
                     disabled or failed ones. `5` works while something
                     has failed.
@@ -719,7 +722,9 @@ KEYS                                                              *cinch-keys*
   `<Tab>`, `<S-Tab>`    Next or previous view.
   `=`                 Switch the list and details between 70/30 and 50/50.
   `-`                 Switch between 75% and 95% of the editor's height.
-  `q`, `Q`, `<Esc>`     Close.
+  `q`, `Q`            Close.
+  `<Esc>`             Hide the details pane, else let go of the selection,
+                    else close.
 
 Opening the window starts an update check when the last one is more than
 5 minutes old.

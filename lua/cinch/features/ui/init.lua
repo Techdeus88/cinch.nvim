@@ -1,7 +1,8 @@
 -- The cinch window: four bordered windows over the editor, 75% of it, 95% of its height
 -- with `-`. The header holds startup times, the name and the tabs; the footer holds global
--- messages; the keys are on the ? screen. Between them the Plugins view is two panes, 70/30
--- or 50/50 with `=`: the list, which has the cursor, and the detail pane, which follows it.
+-- messages; the keys are on the ? screen. Between them the Plugins view is the list, which
+-- has the cursor, and the detail pane, hidden until <CR> on a row, then following the
+-- cursor beside the list, 70/30 or 50/50 with `=`.
 -- Stats, Profile and Log use the whole width. At startup this file only declares
 -- `:Cinch open`; drawing code and subscriptions wait for the first open.
 -- Every message cinch has shows here, never on the command line: one about a plugin on its
@@ -126,6 +127,7 @@ local ui = {
   view = 'plugins',
   tall = false, -- `-`: the tall height
   even = false, -- `=`: the list and the pane 50/50
+  details = false, -- <CR> on a row: the pane on show, until <CR> again or <Esc>
   help = false,
   selected = nil, ---@type string? plugin under the cursor
   trigger = nil, ---@type string? trigger under the cursor, in the Triggers view
@@ -138,7 +140,7 @@ local ui = {
   timer = nil, ---@type uv.uv_timer_t?
   input = nil, ---@type string? the prompt and the text being typed, for the footer
   ---@type cinch.ui.Ctx
-  ctx = { folded = {}, tick = 0, info = {}, spec_lines = {} },
+  ctx = { folded = {}, tick = 0, spec_lines = {} },
 }
 
 local ns = api.nvim_create_namespace('cinch_ui')
@@ -224,7 +226,7 @@ local function shape()
     opts = M.opts,
     tall = ui.tall,
     even = ui.even,
-    split = paned[ui.view] ~= nil and not ui.help,
+    split = ui.details and paned[ui.view] ~= nil and not ui.help,
     view = ui.view,
     views = M.views,
     help = ui.help,
@@ -240,7 +242,6 @@ end
 ---@type cinch.ui.Key[]? made on the first open, see keys.lua
 local keys
 local key_list ---@type fun(): cinch.ui.Key[]
-local fetch_info ---@type fun(tries?: integer)
 
 ---@param win integer
 ---@param c cinch.ui.Canvas
@@ -293,7 +294,7 @@ end
 
 local function draw_pane()
   local field = paned[ui.view]
-  if not (valid(ui.pane) and field and not ui.help) then
+  if not (valid(ui.pane) and field and ui.details and not ui.help) then
     return
   end
   local width = api.nvim_win_get_width(ui.pane)
@@ -413,10 +414,7 @@ local function render()
     api.nvim_win_call(ui.list, function()
       vim.fn.winrestview({ topline = 1 })
     end)
-    if ui.selected ~= c.rows[pin] then
-      ui.selected = c.rows[pin]
-      fetch_info()
-    end
+    ui.selected = c.rows[pin]
   elseif field then
     local first
     for l = 1, #c.lines do
@@ -436,12 +434,7 @@ local function render()
         l = first
         api.nvim_win_set_cursor(ui.list, { l, 0 })
       end
-      if ui[field] ~= c.rows[l] then
-        ui[field] = c.rows[l]
-        if field == 'selected' then
-          fetch_info()
-        end
-      end
+      ui[field] = c.rows[l]
     end
   end
   draw_pane()
@@ -486,68 +479,6 @@ local function animate()
   end
 end
 
--- vim.pack details ------------------------------------------------------------------
-
----@type table<string, true> plugins whose branches and tags git is reading now
-local reading = {}
-
---- The selected plugin's branches, the default first, and its tags, once it stays
---- selected a moment. The same git commands vim.pack.get runs, but in the background:
---- vim.pack.get waits for them, 50-80ms a plugin, and keys wait with it. A plugin still
---- installing is tried again a little later.
----@param tries? integer
-function fetch_info(tries)
-  local name = ui.selected
-  if not name then
-    return
-  end
-  tries = tries or 0
-  vim.defer_fn(function()
-    local p = state.plugins[name]
-    if name ~= ui.selected or ui.ctx.info[name] or reading[name] or not M.is_open() or not p then
-      return
-    elseif not p.path then
-      return tries < 20 and fetch_info(tries + 1) or nil
-    end
-    reading[name] = true
-    local out, left = {}, 3
-    ---@param key string
-    ---@param args string[]
-    local function git(key, args)
-      vim.system({ 'git', unpack(args) }, { cwd = p.path, text = true }, function(r)
-        vim.schedule(function()
-          if r.code == 0 then
-            out[key] = r.stdout or ''
-          elseif key ~= 'head' then
-            out.err = out.err or vim.split(vim.trim(r.stderr or ''), '\n')[1]
-          end
-          left = left - 1
-          if left > 0 then
-            return
-          end
-          reading[name] = nil
-          local default = vim.trim(out.head or ''):gsub('^origin/', '')
-          local branches = {}
-          for line in vim.gsplit(out.branches or '', '\n', { trimempty = true }) do
-            local branch = line:match('^origin/(.+)$')
-            if branch then
-              table.insert(branches, branch == default and 1 or #branches + 1, branch)
-            end
-          end
-          ui.ctx.info[name] = out.err
-            or { branches = branches, tags = vim.split(out.tags or '', '\n', { trimempty = true }) }
-          if name == ui.selected then
-            draw_pane()
-          end
-        end)
-      end)
-    end
-    git('head', { 'rev-parse', '--abbrev-ref', 'origin/HEAD' })
-    git('branches', { 'branch', '--remote', '--list', '--format=%(refname:short)', '--', 'origin/**' })
-    git('tags', { 'tag', '--list' })
-  end, tries == 0 and 150 or 300)
-end
-
 --- What vim.pack has on disk that no spec names, for the Updates section.
 --- Read on open and after a delete; skipped while vim.pack is busy.
 local function read_orphans()
@@ -568,9 +499,6 @@ local function on_cursor()
   if id and id ~= ui[field] then
     ui[field] = id
     draw_pane()
-    if field == 'selected' then
-      fetch_info()
-    end
   end
 end
 
@@ -689,9 +617,11 @@ key_list = function()
       views = M.views,
       render = render,
       redraw = redraw,
-      fetch_info = fetch_info,
       read_orphans = read_orphans,
       scroll_pane = scroll_pane,
+      has_pane = function()
+        return paned[ui.view] ~= nil and not ui.help
+      end,
       find_spec_line = find_spec_line,
       newest = newest,
       in_editor = M.in_editor,
@@ -757,6 +687,7 @@ local function subscribe()
     'Build',
     'BuildOutput',
     'Updates',
+    'Refs',
     'Message',
     'Later',
   }) do
@@ -779,14 +710,6 @@ local function subscribe()
       read_orphans()
       redraw()
     end
-  end)
-  events.on('Pack', function(d)
-    -- What vim.pack knew about it is out of date: read it again if it is on show.
-    ui.ctx.info[d.name] = nil
-    if d.name == ui.selected then
-      fetch_info()
-    end
-    redraw()
   end)
 end
 
@@ -924,6 +847,7 @@ function M.close()
     ui[k] = nil
   end
   ui.canvas, ui.canvas_of, ui.pane_of, ui.released, ui.trigger = nil, nil, nil, false, nil
+  ui.details = false
   ui.ctx.marked = {}
   pcall(api.nvim_del_augroup_by_name, 'cinch_ui')
   animate()

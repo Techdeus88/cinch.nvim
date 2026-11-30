@@ -37,7 +37,7 @@ H.after_startup(function()
   api.nvim_exec_autocmds('User', { pattern = 'BetaGo' })
   require('cinch').load('delta.nvim')
   local view = require('cinch.features.ui.triggers')
-  local ctx = { folded = {}, tick = 0, info = {}, spec_lines = {} }
+  local ctx = { folded = {}, tick = 0, spec_lines = {} }
 
   local c = view.list(100, ctx)
   local lines = c.lines
@@ -91,9 +91,12 @@ H.after_startup(function()
   local deps = table.concat(view.pane('queue dep', 80).lines, '\n')
   H.eq(deps:find('cmdy') ~= nil, true, 'dependencies')
 
-  -- In the window: the pane follows the cursor, and l loads what waits.
+  -- In the window: <CR> shows the pane, which follows the cursor, and l loads what waits.
   vim.cmd('Cinch open triggers')
   local w = require('cinch.features.ui').windows()
+  H.eq(api.nvim_win_get_config(w.pane).hide, true, 'the pane is hidden until <CR>')
+  H.press('<CR>')
+  H.eq(api.nvim_win_get_config(w.pane).hide, false, '<CR> on a row shows it')
   local list = api.nvim_buf_get_lines(api.nvim_win_get_buf(w.list), 0, -1, false)
   api.nvim_win_set_cursor(w.list, { assert(at(list, ':AlphaCmd')), 0 })
   api.nvim_exec_autocmds('CursorMoved', { buffer = api.nvim_win_get_buf(w.list) })
@@ -103,6 +106,6 @@ H.after_startup(function()
   H.press('l')
   H.eq(H.plugin('alpha.nvim').state, 'loaded', 'l loads what waits on the trigger')
 
-  local folded = view.list(100, { folded = { ['triggers:event'] = true }, tick = 0, info = {}, spec_lines = {} })
+  local folded = view.list(100, { folded = { ['triggers:event'] = true }, tick = 0, spec_lines = {} })
   H.eq(table.concat(folded.lines, '\n'):find('BetaGo', 1, true), nil, 'a section folds')
 end)

@@ -137,7 +137,7 @@ H.after_startup(function()
   require('cinch').build({ 'delta.nvim' })
   H.eq(delta.build_log, { 'step one' }, 'building it again while it builds does nothing')
   local plugins = require('cinch.features.ui.plugins')
-  local ctx = { folded = {}, tick = 0, info = {}, spec_lines = {} }
+  local ctx = { folded = {}, tick = 0, spec_lines = {} }
   local row = vim.iter(plugins.list(120, ctx).lines):find(function(l) ---@param l string
     return l:find(' delta%.nvim ') ~= nil
   end)

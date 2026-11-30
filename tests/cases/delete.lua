@@ -136,6 +136,7 @@ H.after_startup(function()
     { false, true },
     'd again asks nothing and says so on the row'
   )
+  H.press('<CR>')
   local pane = api.nvim_buf_get_lines(api.nvim_win_get_buf(require('cinch.features.ui').windows().pane), 0, -1, false)
   H.eq(
     table.concat(pane, '\n'):find('installs again on the next start', 1, true) ~= nil,

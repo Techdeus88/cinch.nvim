@@ -201,8 +201,10 @@ H.after_startup(function()
     end
   end
   vim.api.nvim_exec_autocmds('CursorMoved', { buffer = vim.api.nvim_win_get_buf(w.list) })
+  H.press('<CR>')
+  require('cinch.features.updates').check()
   H.wait(function()
     local pane = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(w.pane), 0, -1, false)
     return table.concat(pane, '\n'):find('\n branch +main') ~= nil
-  end, 'the pane reading vim.pack for a plugin that installed')
+  end, 'the branch of a plugin that installed, once a check has read it')
 end)

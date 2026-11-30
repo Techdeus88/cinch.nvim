@@ -71,6 +71,12 @@ H.after_startup(function()
     return { head.width + 2, foot.row + foot.height + 2 - head.row }
   end
   H.eq(size(), { math.floor(vim.o.columns * 0.75), math.floor(lines_h * 0.75) }, 'four windows at 75%')
+  H.eq(
+    { api.nvim_win_get_config(w.pane).hide, api.nvim_win_get_config(w.list).width + 2 },
+    { true, math.floor(vim.o.columns * 0.75) },
+    'no details pane until <CR> on a row: the list takes the whole width'
+  )
+  H.press('<CR>')
   local head_cfg, list_cfg = api.nvim_win_get_config(w.header), api.nvim_win_get_config(w.list)
   local pane_cfg, foot_cfg = api.nvim_win_get_config(w.pane), api.nvim_win_get_config(w.footer)
   H.eq(
@@ -341,7 +347,7 @@ H.after_startup(function()
   H.eq(line_of(w.pane, '^ readme +README%.md') ~= nil, true, 'its readme')
   H.wait(function()
     return line_of(w.pane, '^ branch +main') ~= nil
-  end, 'the branch it follows, once vim.pack.get has answered')
+  end, 'the branch it follows, from what vim.pack.get gave the check')
 
   -- Select two, and l loads both; the selection is done with after.
   ---@return integer rows with the selection shade
