@@ -98,7 +98,8 @@ with your plugins, from that folder's `origin` remote, so your lockfile
 tracks it. It isn't one of your plugins: no list, count, load order or stat
 includes it. Each full update check also fetches it in the background, then
 moves it to what came, with nothing shown and nothing asked. The new code
-runs after a restart. It never deletes itself, and `:Cinch update` and
+runs after a restart. To update it now instead, run |:Cinch-update-cinch|.
+It never deletes itself, and `:Cinch update` with no names and
 `:Cinch clean` leave it out.
 
 It follows its default branch. To stay on a tag or follow another branch,
@@ -510,6 +511,14 @@ The Lua API, `User Cinch*` events and highlight groups keep their names.
     apply at once with `confirm = false`. With [!] it applies without
     asking. Both open the window and show the progress and how it ended.
     With the `updates` feature off, it is `vim.pack`'s review tab.
+
+:Cinch update cinch                                     *:Cinch-update-cinch*
+:Cinch update! cinch
+    Update cinch and its extensions now, rather than at the next update
+    check. The footer asks `Update cinch Yes (y) or No (n)` first, unless you
+    add [!] or have `confirm = false`, then says `cinch updated to a1b2c3d ·
+    restart to use it`, or `cinch is up to date`. The new code runs after a
+    restart.
 
 :Cinch restore [names]                                        *:Cinch-restore*
 :Cinch restore! [names]

@@ -139,13 +139,42 @@ function M.specs()
   return out
 end
 
---- Fetch each in the background, then move it to what came, offline and in silence.
-function M.update()
-  local names = vim.tbl_keys(M.kept)
-  if M.updating or #names == 0 then
+---@type fun(moved: table<string, string>)[] waiting for the update under way
+local waiting = {}
+
+--- The commit checked out in `path`.
+---@param path string
+---@return string?
+local function head(path)
+  local r = vim.system({ 'git', 'rev-parse', 'HEAD' }, { cwd = path, text = true }):wait()
+  return r.code == 0 and vim.trim(r.stdout or '') or nil
+end
+
+--- Fetch each in the background, then move it to what it fetched, offline and in
+--- silence. `done` gets the ones that moved, each with its new commit; one asked for
+--- while an update is under way gets that update's.
+---@param done? fun(moved: table<string, string>)
+function M.update(done)
+  waiting[#waiting + 1] = done
+  if M.updating then
     return
   end
+  local names = vim.tbl_keys(M.kept)
+  local function finish(moved)
+    local cbs = waiting
+    waiting = {}
+    for _, cb in ipairs(cbs) do
+      cb(moved)
+    end
+  end
+  if #names == 0 then
+    return finish({})
+  end
   M.updating = true
+  local before = {}
+  for _, name in ipairs(names) do
+    before[name] = head(M.kept[name].path)
+  end
   local function apply()
     -- vim.pack takes one call at a time, and cinch's own add must have handed them over.
     if not pack.idle() then
@@ -153,6 +182,14 @@ function M.update()
     end
     pack.quiet(vim.pack.update, names, { force = true, offline = true })
     M.updating = false
+    local moved = {}
+    for _, name in ipairs(names) do
+      local now = head(M.kept[name].path)
+      if now and now ~= before[name] then
+        moved[name] = now
+      end
+    end
+    finish(moved)
   end
   local left = #names
   local function fetched()
@@ -167,6 +204,46 @@ function M.update()
       fetched()
     end
   end
+end
+
+--- `:Cinch update cinch`: update cinch and its extensions now, as each full check does in
+--- the background, and say on the footer how it went. With `confirm`, the footer asks
+--- first. The new code runs after a restart.
+---@param confirm? boolean
+function M.update_now(confirm)
+  local events = require('cinch.events')
+  local function go()
+    local ui = package.loaded['cinch.features.ui']
+    if ui then
+      ui.open()
+    end
+    M.update(function(moved)
+      if next(moved) == nil then
+        return events.report('cinch is up to date')
+      end
+      -- cinch's own commit; with `self = false`, the extension that moved.
+      local rev
+      for _, k in pairs(M.kept) do
+        rev = k.self and head(k.path) or rev
+      end
+      rev = rev or select(2, next(moved))
+      events.report(('cinch updated to %s · restart to use it'):format(rev:sub(1, 7)))
+    end)
+  end
+  if not confirm then
+    return go()
+  end
+  require('cinch').ask({
+    verb = 'Update',
+    names = { 'cinch' },
+    footer = true,
+    question = 'Update cinch?',
+    done = function(yes)
+      if yes then
+        go()
+      end
+    end,
+  })
 end
 
 return M

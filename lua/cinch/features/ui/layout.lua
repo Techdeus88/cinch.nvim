@@ -20,6 +20,7 @@ local M = {}
 ---@field notice? { text: string, level: integer } a message for the footer, when no operation has it
 ---@field input? string the prompt and the text being typed
 ---@field marked integer how many plugins are selected
+---@field ask? { verb: string, name: string } a yes or no on the footer, about what has no row
 
 --- The border style: yours, else winborder, else rounded.
 ---@param opts cinch.ui.Opts
@@ -130,6 +131,9 @@ function M.footer(width, s)
   local line = {}
   if s.input then
     line = banner(vim.trim(s.input), width)
+  elseif s.ask then
+    -- As a row asks: `Update cinch Yes (y) or No (n)`.
+    line = { { s.ask.verb .. ' ' .. s.ask.name .. ' ', 'CinchWarn' }, { 'Yes (y) or No (n)', 'CinchKey' } }
   else
     if s.marked > 0 then
       line = banner(('%d selected'):format(s.marked), width)
@@ -147,7 +151,6 @@ function M.footer(width, s)
   return out
 end
 
---- The configs of the backdrop, the header, the list, the pane and the footer, for `s`.
 -- The keys the details pane's bottom border shows in the Plugins view.
 local hint_keys = { { 'c/C', 'Check' }, { 'u/U', 'Update' }, { 'd', 'Delete' }, { 's', 'Sync' } }
 
@@ -162,6 +165,7 @@ function M.hints()
   return out
 end
 
+--- The configs of the backdrop, the header, the list, the pane and the footer, for `s`.
 ---@param s cinch.ui.Shape
 ---@return table<string, vim.api.keyset.win_config>
 function M.configs(s)

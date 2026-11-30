@@ -228,6 +228,7 @@ local function shape()
     even = ui.even,
     split = ui.details and paned[ui.view] ~= nil and not ui.help,
     hints = ui.view == 'plugins',
+    ask = ui.ctx.ask and ui.ctx.ask.footer and { verb = ui.ctx.ask.verb, name = ui.ctx.ask.footer },
     view = ui.view,
     views = M.views,
     help = ui.help,
@@ -539,11 +540,18 @@ local queued = {}
 
 --- Ask yes or no about plugins on their own rows; y and n answer, and closing is a no.
 --- While a row asks, the next question waits its turn.
----@param req { verb: string, names: string[], done: fun(yes: boolean) }
+--- With `footer`, the question is about what has no row, cinch itself, and the footer asks it.
+---@param req { verb: string, names: string[], done: fun(yes: boolean), footer?: boolean }
 ---@return boolean asked false when none of them has a row to ask on
 function M.ask(req)
   if ui.ctx.ask then
     queued[#queued + 1] = req
+    return true
+  end
+  if req.footer then
+    ui.ctx.ask = { verb = req.verb, names = {}, done = req.done, footer = req.names[1] }
+    M.open()
+    render()
     return true
   end
   local names = {}

@@ -258,12 +258,21 @@ function M.confirms()
   return (M.opts or defaults).confirm ~= false
 end
 
+---@class cinch.AskReq
+---@field verb string
+---@field names string[]
+---@field done fun(yes: boolean)
+---@field question? string
+---@field fallback? fun()
+---@field footer? boolean
+
 --- Ask yes or no about plugins. A feature that listens to `Ask` and sets `handled`
 --- asks its own way, then calls `done`. Without one, `fallback` runs, or Neovim's
 --- confirm asks `question`.
----@param req { verb: string, names: string[], done: fun(yes: boolean), question?: string, fallback?: fun() }
+--- With `footer`, the question is about cinch itself, which has no row: the footer asks.
+---@param req cinch.AskReq
 function M.ask(req)
-  local d = { verb = req.verb, names = req.names, done = req.done }
+  local d = { verb = req.verb, names = req.names, done = req.done, footer = req.footer }
   if events.has('Ask') then
     events.emit('Ask', d)
   end

@@ -113,6 +113,34 @@ H.after_startup(function()
   pack.update(nil, { force = true, offline = true })
   H.eq(#logged(), messages, ':Cinch update names only your plugins')
 
+  -- :Cinch update cinch: now, not at the next check; the footer asks, then says how it went.
+  local function footer()
+    local w = require('cinch.features.ui').windows()
+    return w.footer and vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(w.footer), 0, 1, false)[1] or ''
+  end
+  H.commit(origin, 'feat: newest cinch')
+  before = vim.pack.get({ 'cinch.nvim' }, { info = false })[1].rev
+  keep.update_now(true)
+  H.eq(footer():find('Update cinch Yes (y) or No (n)', 1, true) ~= nil, true, 'the footer asks, as a row would')
+  H.press('n')
+  H.eq({ footer():find('Yes (y)', 1, true), keep.updating }, { nil, false }, 'n: nothing happens')
+  vim.cmd('Cinch update cinch')
+  H.wait(function()
+    return not keep.updating and H.noted('cinch updated to')
+  end, 'the update')
+  local now = vim.pack.get({ 'cinch.nvim' }, { info = false })[1].rev
+  H.eq(now ~= before, true, 'confirm = false: it updates at once')
+  H.eq(H.noted('cinch updated to ' .. now:sub(1, 7) .. ' · restart to use it'), true, 'and says to what')
+  vim.cmd('Cinch update cinch')
+  H.wait(function()
+    return not keep.updating and H.noted('cinch is up to date')
+  end, 'cinch is up to date')
+  H.eq(
+    vim.list_contains(vim.fn.getcompletion('Cinch update ', 'cmdline'), 'cinch'),
+    true,
+    ':Cinch update completes cinch'
+  )
+
   vim.cmd('Cinch del! cinch.nvim')
   H.eq(vim.uv.fs_stat(dir) ~= nil, true, 'it never deletes itself')
   H.eq(H.noted('`cinch.nvim` is cinch itself'), true, 'and says why')
