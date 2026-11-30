@@ -36,6 +36,7 @@ M.highlights = {
   CinchUrl = 'Underlined',
   CinchUrlPath = 'Underlined',
   CinchCommit = 'Constant',
+  CinchLoadType = 'Identifier',
   -- `all good to go`: its own color, apart from every way a plugin loads.
   CinchUpToDate = 'Identifier',
   CinchBackdrop = 'CinchBackdropDefault',
@@ -318,6 +319,18 @@ function M.define_colors(rounded)
     -- fg only: the end takes the row's own background, the cursor line's included.
     set(0, group .. 'Cap', { fg = bg })
   end
+  -- How a plugin loads, in the pane: a hue no state takes, so Load reads apart from the
+  -- Status above it whatever the plugin's state.
+  local states = {}
+  for _, role in ipairs({ 'ok', 'info', 'hint', 'warn', 'error' }) do
+    local fg, picked = tone(roles[role])
+    if fg then
+      states[picked or fg], states[fg] = true, true
+    end
+  end
+  local load_type =
+    tone({ { 'Identifier' }, { 'Function' }, { 'Statement' }, { 'Type' }, { 'Special' }, { 'Constant' } }, states)
+  own('CinchLoadType', { fg = load_type or text })
   -- A folder and a url, each in a hue of its own. The folder's name is bold on its dimmed
   -- parents; the url is underlined, a link, its host dimmed before the path.
   local dir, dir_raw = tone({ { 'Directory' }, { 'Function' } })

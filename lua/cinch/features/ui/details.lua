@@ -83,23 +83,23 @@ local function kv_url(c, src)
   kv_parts(c, 'Source', { { host, 'CinchUrl' }, { src:sub(#host + 1), 'CinchUrlPath' } })
 end
 
---- How it loads, in words next to the icons.
+--- How it loads: its icon and load type, `now`, `later` or `dep`, or its triggers. In
+--- its own color, never one Status takes.
 ---@param p cinch.Plugin
 ---@return { [1]: string, [2]?: string }[]
 local function load_line(p)
   if p.dep_only then
-    return { { glyph('dep') .. ' before dependents', select(2, canvas.kind_hl('dep')) } }
+    return { { glyph('dep') .. ' dep', 'CinchLoadType' } }
   elseif p.when == 'trigger' then
-    return join(trigger_items(p))
+    local chunks = join(trigger_items(p))
+    for i, ch in ipairs(chunks) do
+      if ch[2] and ch[2]:find('^CinchKind.*Text$') then
+        chunks[i] = { ch[1], 'CinchLoadType' }
+      end
+    end
+    return chunks
   end
-  local words = p.when == 'now' and 'at startup' or 'after startup'
-  local text = glyph(p.when)
-    .. ' '
-    .. p.load
-    .. (p.load == 'now_if_args' and (', so ' .. p.when) or '')
-    .. ' · '
-    .. words
-  return { { text, select(2, canvas.kind_hl(p.when)) } }
+  return { { glyph(p.when) .. ' ' .. p.load, 'CinchLoadType' } }
 end
 
 --- The name on top, alone, and a rule under it.

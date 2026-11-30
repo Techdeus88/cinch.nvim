@@ -284,7 +284,7 @@ H.after_startup(function()
   )
   H.eq(groups(gamma_at).CinchDepName, true, 'its name in the dependency style')
   go(w.list, ' gamma ')
-  H.eq(line_of(w.pane, '^ Load +' .. icons.dep .. ' before dependents$') ~= nil, true, 'its pane: it loads before them')
+  H.eq(line_of(w.pane, '^ Load +' .. icons.dep .. ' dep$') ~= nil, true, 'its pane: just its load type')
   H.eq(line_of(w.pane, '^ Needed by +delta%.nvim') ~= nil, true, 'and which they are')
   H.eq(table.concat(lines(w.list), '\n'):find('by later', 1, true), nil, 'no "by later"')
 
@@ -371,6 +371,14 @@ H.after_startup(function()
     'its light, state and load time under Status'
   )
   H.eq(line_of(w.pane, '^ Readme'), nil, 'no readme')
+  H.eq(
+    line_of(w.pane, '^ Load +%S+ %l[%l_]* · #%d+ at [%d.]+m?s$') ~= nil,
+    true,
+    'Load: its load type, then its place in the load order and when'
+  )
+  local load_hl, loaded_hl =
+    api.nvim_get_hl(0, { name = 'CinchLoadType' }), api.nvim_get_hl(0, { name = 'CinchLoaded' })
+  H.eq(load_hl.fg ~= nil and load_hl.fg ~= loaded_hl.fg, true, 'in a color apart from Status')
   -- The folder and the url each look their own way: the text in each group, in order.
   ---@param width integer
   ---@return table<string, string>
