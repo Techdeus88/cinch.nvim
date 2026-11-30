@@ -152,6 +152,8 @@ local function from_pack(msg)
 end
 
 local depth = 0
+-- Calls cinch makes for itself under way: what vim.pack says then goes nowhere.
+local muted = 0
 local echo_wrap, notify_wrap ---@type function, function
 
 ---@param chunks [string, any][]
@@ -160,6 +162,9 @@ local echo_wrap, notify_wrap ---@type function, function
 local function on_echo(chunks, history, o)
   if type(o) ~= 'table' or o.source ~= 'vim.pack' then
     return echo(chunks, history, o)
+  end
+  if muted > 0 then
+    return 0
   end
   local text = table.concat(vim.tbl_map(function(c)
     return c[1]
@@ -197,6 +202,9 @@ local function on_notify(msg, level, o)
   if not source then
     return notify(msg, level, o)
   end
+  if muted > 0 then
+    return
+  end
   local text = msg:gsub('^vim%.pack: ', '')
   level = level or levels.INFO
   -- Notices are logged; warnings and errors are reported, to be shown too.
@@ -227,6 +235,18 @@ local function release()
     if vim.notify == notify_wrap then
       vim.notify = notify
     end
+  end
+end
+
+--- Swallow what vim.pack says until the returned function runs: for the calls cinch
+--- makes for itself, which you are never told about.
+---@return fun()
+function M.mute()
+  capture()
+  muted = muted + 1
+  return function()
+    muted = muted - 1
+    release()
   end
 end
 

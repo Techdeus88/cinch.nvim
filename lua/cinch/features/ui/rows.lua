@@ -72,7 +72,7 @@ M.filters = {
 ---@return { key: string, label: string, mark: string, hl: string, n: integer }[]
 function M.filter_counts(show, skip)
   local n = { all = 0 }
-  for _, p in ipairs(state.yours()) do
+  for _, p in ipairs(state.list) do
     if not (skip and skip[p.name]) then
       local k = M.state_of(p)
       n.all = n.all + 1

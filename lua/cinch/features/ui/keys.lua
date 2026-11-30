@@ -156,8 +156,7 @@ function M.make(w)
   local function toggle()
     local line = api.nvim_win_get_cursor(ui.list)[1]
     local name = ui.view == 'plugins' and ui.canvas and ui.canvas.rows[line]
-    local p = name and state.plugins[name]
-    if not name or (p and state.is_cinch(p)) then
+    if not name then
       return
     end
     ui.ctx.marked = ui.ctx.marked or {}
@@ -212,10 +211,6 @@ function M.make(w)
           return o.name == name
         end)
     end, targets())
-    local p = state.plugins[names[1]]
-    if #names == 1 and p and state.is_cinch(p) then
-      return require('cinch').del(names)
-    end
     names = todo(names, function(name)
       return not (state.plugins[name] and state.plugins[name].deleted)
     end, 'deleted')

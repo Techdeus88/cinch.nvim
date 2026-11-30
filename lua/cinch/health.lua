@@ -34,17 +34,17 @@ end
 ---@param pack table cinch.pack
 ---@param state table cinch.state
 local function plugins(pack, state)
-  local yours = state.yours()
+  local list = state.list
   local by = {}
-  for _, p in ipairs(yours) do
+  for _, p in ipairs(list) do
     by[p.state] = (by[p.state] or 0) + 1
   end
   local parts = {}
   for s in vim.spairs(by) do
     parts[#parts + 1] = by[s] .. ' ' .. s
   end
-  h.info(('%d plugin%s: %s'):format(#yours, #yours == 1 and '' or 's', table.concat(parts, ', ')))
-  for _, p in ipairs(yours) do
+  h.info(('%d plugin%s: %s'):format(#list, #list == 1 and '' or 's', table.concat(parts, ', ')))
+  for _, p in ipairs(list) do
     if p.state == 'failed' then
       h.error(('`%s` failed to load: %s'):format(p.name, vim.split(p.err or '?', '\n')[1]))
     end

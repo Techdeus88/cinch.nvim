@@ -36,8 +36,6 @@ local M = {}
 ---@field path? string set once vim.pack reports the plugin on disk
 ---@field rev? string checked-out commit, from vim.pack
 ---@field deleted? true deleted from disk this session; installs again on the next start
----@field self? true cinch itself, kept updated as one of its plugins
----@field extension? string the cinch extension it is, kept updated as one of its plugins
 ---@field state cinch.State
 ---@field activity? cinch.Activity
 ---@field percent? integer how far its install, check or update is, from git; reset as its activity changes
@@ -67,22 +65,6 @@ local allowed = {
   -- Turned on this session: checked against the disk like a new plugin.
   disabled = { registered = true },
 }
-
---- Your plugins, in declaration order: every record but cinch itself, which the
---- update check and `:Cinch update` cover like a plugin but no list or count shows.
----@return cinch.Plugin[]
-function M.yours()
-  return vim.tbl_filter(function(p)
-    return not M.is_cinch(p)
-  end, M.list)
-end
-
---- cinch itself or one of its extensions: cinch keeps them, they are not your plugins.
----@param p cinch.Plugin
----@return boolean
-function M.is_cinch(p)
-  return p.self == true or p.extension ~= nil
-end
 
 --- Add a record to the registry. spec.lua dedupes first, so a name seen twice is a bug.
 ---@param p cinch.Plugin

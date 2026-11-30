@@ -1,7 +1,8 @@
 -- extensions.lua: an extension named in `extensions` loads before any spec is read, gets
 -- its options, and exports through cinch.extensions. One cinch knows the repo of installs
--- when missing and becomes one of your plugins, through cinch, so vim.pack's own
--- progress never reaches the command line; one already on the runtimepath is used.
+-- when missing, in silence: none of vim.pack's progress reaches the command line or the
+-- Log. cinch keeps it, so it has no record, and vim.pack tracks it. One already on the
+-- runtimepath is used.
 local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 
 --- A git repo holding lua/cinch/extensions/<name>.lua with `body` as its module.
@@ -56,17 +57,18 @@ H.after_startup(function()
   H.eq(cinch.extensions.fetched.hi(), 'hi', 'exports through cinch.extensions')
   H.eq(cinch.extensions.onrtp.here, true, 'one on the runtimepath loads where it is')
 
-  local p = H.plugin('fetched')
-  H.eq({ p ~= nil, p and p.extension, p and p.state }, { true, 'fetched', 'loaded' }, 'an installed one is a plugin')
-  H.eq(vim.list_contains(require('cinch.state').yours(), p), false, 'kept by cinch, like cinch: not one of yours')
+  H.eq(H.plugin('fetched'), nil, 'an installed one has no record: cinch keeps it')
+  H.eq(require('cinch.keep').kept.fetched ~= nil, true, 'kept')
+  H.eq(vim.pack.get({ 'fetched' })[1].active, true, 'and vim.pack tracks it')
   cinch.del({ 'fetched' })
   H.eq(H.noted('not deleted: `fetched` is a cinch extension'), true, 'and not deleted')
-  H.eq(vim.uv.fs_stat(p.path) ~= nil, true, 'it stays on disk')
-  H.eq(from_pack, {}, "its install went through cinch: none of vim.pack's progress reached Neovim")
+  local path = vim.fs.joinpath(require('cinch.pack').dir, 'fetched')
+  H.eq(vim.uv.fs_stat(path) ~= nil, true, 'it stays on disk')
+  H.eq(from_pack, {}, "its install was silent: none of vim.pack's progress reached Neovim")
   local logged = vim.tbl_filter(function(e)
     return e.source == 'vim.pack' and e.msg:find('^Installing plugins') ~= nil
   end, require('cinch.features.messages').log)
-  H.eq(#logged > 0, true, 'and the Log has it')
+  H.eq(#logged, 1, "nor the Log, which has alpha.nvim's install only")
   H.eq(H.plugin('onrtp'), nil, 'one outside vim.pack is yours to manage')
   H.eq(H.noted('extension `nope`: not found, and cinch knows no repo'), true, 'an unknown one is reported')
 

@@ -103,7 +103,7 @@ local function visible(ctx)
       return by(p, value)
     end
     return not ctx.filter or p.name:lower():find(ctx.filter:lower(), 1, true) ~= nil
-  end, state.yours())
+  end, state.list)
 end
 
 --- The filters, `● Loaded (18)`, the chosen one on the tab color; with labels when they
@@ -157,20 +157,15 @@ local function asks(c, ctx, name, m, m_hl, indent)
   return false
 end
 
---- Plugins with pending updates, taken from the section they would be in, with cinch
---- itself and its extensions, which have a row only here. One that is working, failed or off stays there.
+--- Plugins with pending updates, taken from the section they would be in. One that is
+--- working, failed or off stays there.
 ---@param plugins cinch.Plugin[]
----@param ctx cinch.ui.Ctx
 ---@return cinch.Plugin[]
-local function with_updates(plugins, ctx)
+local function with_updates(plugins)
   local out = {}
-  for _, p in ipairs(state.list) do
+  for _, p in ipairs(plugins) do
     local key = M.section_of(p)
-    local shown = state.is_cinch(p)
-        and shows_state(p, ctx)
-        and (not ctx.filter or p.name:lower():find(ctx.filter:lower(), 1, true))
-      or vim.list_contains(plugins, p)
-    if shown and pending(p) and (key == 'loaded' or key == 'waiting') then
+    if pending(p) and (key == 'loaded' or key == 'waiting') then
       out[#out + 1] = p
     end
   end
@@ -277,7 +272,7 @@ function M.list(width, ctx)
     slowest = math.max(slowest, load_ms(p) or 0)
   end
   local needed = dependents()
-  local updating = with_updates(plugins, ctx)
+  local updating = with_updates(plugins)
   local by = {}
   for _, p in ipairs(plugins) do
     if not vim.list_contains(updating, p) then
@@ -297,7 +292,7 @@ function M.list(width, ctx)
   end
   subheader(c, ctx, installing_now)
   if ctx.filter then
-    c:add({ { ' / ' .. ctx.filter, 'CinchKey' }, { ('  %d of %d'):format(#plugins, #state.yours()), 'CinchMuted' } })
+    c:add({ { ' / ' .. ctx.filter, 'CinchKey' }, { ('  %d of %d'):format(#plugins, #state.list), 'CinchMuted' } })
   end
   -- On disk and in no spec: no state, so only All lists them.
   local orphans = vim.tbl_filter(function(o)

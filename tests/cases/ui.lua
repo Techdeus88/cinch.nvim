@@ -180,14 +180,14 @@ H.after_startup(function()
 
   -- Above the list, the filters and a rule under them, as the pane has under its title.
   local by = { loaded = 0, waiting = 0, disabled = 0 }
-  for _, p in ipairs(require('cinch.state').yours()) do
+  for _, p in ipairs(require('cinch.state').list) do
     local k = (p.state == 'pending' or p.state == 'registered') and 'waiting' or p.state
     by[k] = (by[k] or 0) + 1
   end
   local function sub()
     return lines(w.list)[1]
   end
-  local n_all = #require('cinch.state').yours()
+  local n_all = #require('cinch.state').list
   local compact = (' %d   ● %d   ○ %d   ✕ %d $'):format(n_all, by.loaded, by.waiting, by.disabled)
   H.eq(sub():find(compact) ~= nil, true, 'each filter with its count, without labels in a narrow list: ' .. sub())
   local wide_sub = require('cinch.features.ui.plugins').list(148, { folded = {}, tick = 0 }).lines[1]
@@ -232,7 +232,7 @@ H.after_startup(function()
   H.eq(only('○'), true, '5 does nothing while nothing has failed')
   H.press('1')
   H.eq(only('●'), false, '1 shows them all again')
-  local one = require('cinch.state').yours()[1]
+  local one = require('cinch.state').list[1]
   local was = one.state
   one.state = 'failed'
   H.press('5')

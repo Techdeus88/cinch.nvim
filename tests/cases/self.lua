@@ -1,9 +1,9 @@
 -- phases: 4
--- cinch as one of its own plugins: adopted from its folder in vim.pack's directory,
--- where the install clones it, loaded without running its files again, updated like
--- any other plugin, and never deleted. Phase 2 lists cinch in your own specs, with
--- the default `later`, so it loads after startup. Phase 3 pins it with `self`, and
--- phase 4 turns it off: then cinch is no plugin, and a clean still leaves it alone.
+-- cinch keeps itself: its folder in vim.pack's directory, where the install clones it,
+-- goes to vim.pack with your plugins and stays current in silence. It has no record, so
+-- no row, count, load order or stats, and it never deletes itself. Phase 2 lists cinch in
+-- your own specs, which changes none of that. Phase 3 pins it with `self`, and phase 4
+-- turns it off: then vim.pack never gets it, and a clean still leaves it alone.
 local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 local cinch, pack = require('cinch'), require('cinch.pack')
 
@@ -28,62 +28,90 @@ if H.phase == 2 then
   specs[#specs + 1] = { 'file://' .. origin, name = 'cinch.nvim' }
 end
 local self_opt = ({ true, true, { tag = 'v1' }, false })[H.phase]
+
+-- What vim.pack says past cinch: nothing, when cinch keeps itself.
+local from_pack = {}
+local echo, notify = vim.api.nvim_echo, vim.notify
+---@diagnostic disable-next-line: duplicate-set-field
+vim.api.nvim_echo = function(chunks, history, o)
+  if type(o) == 'table' and o.source == 'vim.pack' then
+    from_pack[#from_pack + 1] = chunks[1] and chunks[1][1]
+  end
+  return echo(chunks, history, o)
+end
+---@diagnostic disable-next-line: duplicate-set-field
+vim.notify = function(msg, ...)
+  if type(msg) == 'string' and msg:find('^vim%.pack') then
+    from_pack[#from_pack + 1] = msg
+  end
+  return notify(msg, ...)
+end
+
 cinch.setup({ confirm = false, self = self_opt, spec = { specs } })
 
-H.after_startup(function()
-  if H.phase == 4 then
-    H.eq(require('cinch.state').plugins['cinch.nvim'], nil, '`self = false`: not one of its plugins')
-    local orphans = vim.tbl_map(function(o)
-      return o.name
-    end, pack.orphans())
-    H.eq(vim.list_contains(orphans, 'cinch.nvim'), false, 'and never a plugin to clean')
-    return
-  end
-  local p = H.plugin('cinch.nvim')
-  if H.phase == 3 then
-    H.eq({ p.self, p.version, vim.pack.get({ 'cinch.nvim' })[1].spec.version }, { true, 'v1', 'v1' }, '`self` pins it')
-    return
-  end
-  H.eq(
-    { p.self, p.src, p.state },
-    { true, 'file://' .. origin, 'loaded' },
-    'cinch is one of its plugins, from its origin'
-  )
-  H.eq(vim.g.self_sourced, 1, 'loading it did not run its files again')
-  if H.phase == 2 then
-    H.eq(p.load, 'later', 'your own spec of it is used as written')
-    return
-  end
-  H.eq(vim.pack.get({ 'cinch.nvim' })[1].active, true, 'vim.pack manages it')
+--- Whatever the Log holds about cinch.nvim.
+local function logged()
+  return vim.tbl_filter(function(e)
+    return e.msg:find('cinch.nvim', 1, true) ~= nil
+  end, require('cinch.features.messages').log)
+end
 
-  -- cinch is none of your plugins: no row, no count.
+H.after_startup(function()
+  local orphans = vim.tbl_map(function(o)
+    return o.name
+  end, pack.orphans())
+  H.eq(require('cinch.state').plugins['cinch.nvim'], nil, 'cinch has no record')
+  H.eq(vim.list_contains(orphans, 'cinch.nvim'), false, 'and is never a plugin to clean')
+  if H.phase == 4 then
+    H.eq(vim.pack.get({ 'alpha.nvim' })[1] ~= nil, true, 'your plugins are there')
+    H.eq(vim.pack.get({ 'cinch.nvim' })[1].active, false, '`self = false`: vim.pack never gets it')
+    return
+  end
+  local d = vim.pack.get({ 'cinch.nvim' })[1]
+  H.eq({ d.active, d.spec.src }, { true, 'file://' .. origin }, 'vim.pack keeps it, from its origin')
+  H.eq(vim.g.self_sourced, 1, 'handing it over did not run its files again')
+  H.eq(pack.locked()['cinch.nvim'] ~= nil, true, 'in the lockfile')
+  H.eq(from_pack, {}, 'and vim.pack said nothing, not even that it repaired the lock data')
+  if H.phase == 3 then
+    H.eq(d.spec.version, 'v1', '`self` pins it')
+    return
+  end
+  if H.phase == 2 then
+    return
+  end
+
+  -- None of your plugins: no row, no count, no load order.
   local view = require('cinch.features.ui.plugins')
   local ctx = { folded = {}, tick = 0, info = {}, spec_lines = {} }
   local function list()
     return table.concat(view.list(100, ctx).lines, '\n')
   end
   H.eq(list():find('cinch', 1, true), nil, 'no row in the Plugins view')
-  H.eq(require('cinch.features.stats').summary().plugins.total, 1, 'and not counted')
-  H.eq(require('cinch.state').yours()[1].name, 'alpha.nvim', 'only your plugins')
+  H.eq(require('cinch.features.stats').summary().plugins.total, 1, 'not counted')
+  H.eq(require('cinch.features.stats').plugins['cinch.nvim'], nil, 'no stats')
+  H.eq(H.plugin('alpha.nvim').order, 1, 'and your first plugin loaded is #1')
 
-  local u = require('cinch.features.updates')
-  -- vim.pack's warning at startup opened the window, which checks in the background.
-  H.wait(function()
-    return not u.checking
-  end, 'the check on open')
-  local before = pack.rev(p)
+  local u, keep = require('cinch.features.updates'), require('cinch.keep')
+  local function settled()
+    H.wait(function()
+      return not u.checking and not keep.updating
+    end, 'the check')
+  end
+  settled()
+  local before = vim.pack.get({ 'cinch.nvim' }, { info = false })[1].rev
   H.commit(origin, 'feat: newer cinch')
+  local messages = #logged()
+  from_pack = {}
   u.check()
-  H.wait(function()
-    return not u.checking
-  end, 'the check')
-  H.eq(#(u.results['cinch.nvim'] or { commits = {} }).commits, 1, 'its new commit shows as an update')
-  H.eq(list():find('Updates (1)', 1, true) ~= nil, true, 'its update has a row in the Updates section')
-  H.eq(list():find('cinch.nvim 1 commit', 1, true) ~= nil, true, 'with how far behind it is')
-  u.apply({ 'cinch.nvim' })
-  H.eq(list():find('cinch', 1, true), nil, 'gone once applied')
-  H.eq(pack.rev(p) ~= before, true, 'and applies')
-  H.eq(H.noted('Updated 1 of 1 plugin in [%d.]+m?s · restart to use them'), true, 'with a restart notice')
+  settled()
+  vim.wait(50)
+  H.eq(vim.pack.get({ 'cinch.nvim' }, { info = false })[1].rev ~= before, true, 'the check moves it on')
+  H.eq(u.results['cinch.nvim'], nil, 'with no pending update')
+  H.eq(list():find('Updates', 1, true), nil, 'and no row in Updates')
+  H.eq({ #logged(), from_pack }, { messages, {} }, 'and not a word')
+
+  pack.update(nil, { force = true, offline = true })
+  H.eq(#logged(), messages, ':Cinch update names only your plugins')
 
   vim.cmd('Cinch del! cinch.nvim')
   H.eq(vim.uv.fs_stat(dir) ~= nil, true, 'it never deletes itself')

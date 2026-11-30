@@ -60,6 +60,63 @@ local function call(op, names, fn, ...)
   return ok, res
 end
 
+--- Whether cinch keeps `name` itself: cinch or one of its extensions.
+---@param name string
+---@return boolean
+local function kept(name)
+  local keep = package.loaded['cinch.keep']
+  return keep ~= nil and keep.kept[name] ~= nil
+end
+
+--- Swallow what vim.pack says until the returned function runs. Through the messages
+--- feature when it is there, which already stands between vim.pack and Neovim.
+---@return fun()
+local function mute()
+  local msgs = package.loaded['cinch.features.messages']
+  if msgs then
+    return msgs.mute()
+  end
+  local echo, notify = api.nvim_echo, vim.notify
+  local function on_echo(chunks, history, o)
+    if type(o) == 'table' and o.source == 'vim.pack' then
+      return 0
+    end
+    return echo(chunks, history, o)
+  end
+  local function on_notify(msg, ...)
+    if type(msg) == 'string' and msg:find('^vim%.pack') then
+      return
+    end
+    return notify(msg, ...)
+  end
+  api.nvim_echo, vim.notify = on_echo, on_notify
+  return function()
+    if api.nvim_echo == on_echo then
+      api.nvim_echo = echo
+    end
+    if vim.notify == on_notify then
+      vim.notify = notify
+    end
+  end
+end
+
+--- A vim.pack call cinch makes for itself: no events, no progress on a row, and nothing
+--- vim.pack says reaches you.
+---@param fn function
+---@return boolean ok, any result
+function M.quiet(fn, ...)
+  if busy > 0 then
+    return false, 'vim.pack is busy'
+  end
+  busy = busy + 1
+  local unmute = mute()
+  local ok, res = pcall(fn, ...)
+  busy = busy - 1
+  -- vim.pack schedules its progress reports, the last one after the call returns.
+  vim.schedule(unmute)
+  return ok, res
+end
+
 --- A copy of `v` that Neovim's API can convert. vim.pack sends each spec through
 --- autocmd event data, which refuses a table with both list items and named fields
 --- (a lazy-style key such as { 'gx', fn, desc = '...' }), cycles and userdata. Such a
@@ -574,13 +631,24 @@ end
 
 -- vim.pack calls -----------------------------------------------------------
 
---- Install an extension cinch knows the repo of, before any spec is read. Through cinch,
---- so what vim.pack says is cinch's to show, and without vim.pack's prompt: naming it in
---- `extensions` is the yes.
+--- An extension cinch knows the repo of, before any spec is read: on the runtimepath when
+--- it is on disk, where vim.pack adds it with your plugins, else installed in silence and
+--- without vim.pack's prompt: naming it in `extensions` is the yes. The first vim.pack call
+--- also installs what the lockfile lists and is missing; then the install is shown.
 ---@param src string
 ---@return boolean ok, any err
 function M.add_extension(src)
-  return call('add', { vim.fs.basename(src) }, vim.pack.add, { src }, { confirm = false })
+  local name = (src:gsub('%.git$', '')):match('[^/]+$')
+  if uv.fs_stat(vim.fs.joinpath(M.dir, name)) then
+    return pcall(vim.cmd.packadd, { name, bang = true, magic = { file = false } })
+  end
+  local others = vim.tbl_filter(function(n)
+    return n ~= name
+  end, M.locked_missing())
+  if synced or #others == 0 then
+    return M.quiet(vim.pack.add, { src }, { confirm = false })
+  end
+  return call('add', { name }, vim.pack.add, { src }, { confirm = false })
 end
 
 --- Add plugins to vim.pack, installing the missing ones in one parallel batch.
@@ -595,6 +663,11 @@ function M.add(plugins, confirm)
     -- With its cinch fields in `data`, so vim.pack.get() and PackChanged carry them too.
     specs[i] = { src = p.src, name = p.name, version = p.version, data = M.portable(p.data) }
     names[i] = p.name
+  end
+  -- cinch and its extensions go with the first: vim.pack then tracks them, unannounced.
+  local keep = not synced and package.loaded['cinch.keep']
+  for _, s in ipairs(keep and keep.specs() or {}) do
+    specs[#specs + 1] = s
   end
   adding = true
   -- call() refuses while another vim.pack call runs; then vim.pack has not read the lockfile.
@@ -718,8 +791,23 @@ end
 ---@return boolean ok, any err
 function M.update(names, opts)
   opts = opts or {}
+  -- Every plugin vim.pack has, less what cinch keeps itself: no review tab or report
+  -- names those.
+  local all = names
+  local keep = package.loaded['cinch.keep']
+  if keep and next(keep.kept) then
+    if not all and synced and busy == 0 then
+      local ok, list = pcall(vim.pack.get, nil, { info = false })
+      all = ok and vim.tbl_map(function(d)
+        return d.spec.name
+      end, list) or nil
+    end
+    all = all and vim.tbl_filter(function(name)
+      return not kept(name)
+    end, all)
+  end
   if not opts.force or opts.target == 'lockfile' then
-    return call('update', names, vim.pack.update, names, opts)
+    return call('update', names, vim.pack.update, all, opts)
   end
   local asked = names
     or vim.tbl_map(
@@ -734,7 +822,7 @@ function M.update(names, opts)
   events.emit('Updating', { names = asked })
   local logged = log_size()
   local updated, ok, res = reaching('update', function()
-    return call('update', names, vim.pack.update, names, opts)
+    return call('update', names, vim.pack.update, all, opts)
   end)
   local restart = vim.iter(updated):any(function(name)
     local p = state.plugins[name]
@@ -785,13 +873,18 @@ function M.del(names, opts)
   return ok, res
 end
 
---- Whether `path` is cinch's own folder, links resolved: a clean never deletes it.
+--- Whether `path` is cinch's own folder or an extension's, links resolved: a clean never
+--- deletes them, kept or not.
 ---@param path string
 ---@return boolean
 local function is_own(path)
   local cinch = package.loaded['cinch']
-  local own = cinch and cinch.own_dir
-  return own ~= nil and (uv.fs_realpath(path) or path) == (uv.fs_realpath(own) or own)
+  local exts = package.loaded['cinch.extensions']
+  local dirs = vim.list_extend({ cinch and cinch.own_dir }, vim.tbl_values(exts and exts.dirs or {}))
+  local real = uv.fs_realpath(path) or path
+  return vim.iter(dirs):any(function(own)
+    return real == (uv.fs_realpath(own) or own)
+  end)
 end
 
 ---@class cinch.Orphan a plugin vim.pack has on disk that no spec names
@@ -885,6 +978,10 @@ api.nvim_create_autocmd('PackChangedPre', {
   group = group,
   callback = function(ev)
     local d = ev.data
+    -- What cinch keeps itself changes unannounced.
+    if kept(d.spec.name) then
+      return
+    end
     local p = state.plugins[d.spec.name]
     if p then
       state.activity(p, activities[d.kind])
@@ -908,6 +1005,9 @@ api.nvim_create_autocmd('PackChanged', {
   group = group,
   callback = function(ev)
     local d = ev.data
+    if kept(d.spec.name) then
+      return
+    end
     local p = state.plugins[d.spec.name]
     if p then
       state.activity(p, nil)

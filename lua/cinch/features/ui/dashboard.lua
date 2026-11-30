@@ -130,13 +130,13 @@ end
 ---@param c cinch.ui.Canvas
 local function draw_counts(c)
   local by = {}
-  local yours = state.yours()
-  for _, p in ipairs(yours) do
+  local list = state.list
+  for _, p in ipairs(list) do
     by[p.state] = (by[p.state] or 0) + 1
   end
   local updates = feature('updates')
   local chips = {
-    { #yours, 'plugins', 'CinchName' },
+    { #list, 'plugins', 'CinchName' },
     { by.loaded or 0, 'loaded', 'CinchLoaded' },
     { (by.pending or 0) + (by.registered or 0), 'waiting', 'CinchWaiting' },
     { by.failed or 0, 'failed', 'CinchFailed' },

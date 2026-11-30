@@ -116,7 +116,7 @@ end
 ---@return cinch.ui.Trigger[]
 local function collect()
   local by, list = {}, {}
-  for _, p in ipairs(state.yours()) do
+  for _, p in ipairs(state.list) do
     if p.when == 'trigger' and p.state ~= 'disabled' then
       for kind, values in pairs(p.triggers or {}) do
         for _, v in ipairs(values) do
@@ -147,7 +147,7 @@ local function collect()
   local function queue(raw, value, keep)
     local ps = vim.tbl_filter(function(p)
       return p.state ~= 'disabled' and keep(p)
-    end, state.yours())
+    end, state.list)
     if #ps > 0 then
       list[#list + 1] = { id = 'queue ' .. raw, kind = 'queue', value = value, raw = raw, plugins = ps }
     end

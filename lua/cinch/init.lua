@@ -4,6 +4,7 @@
 local events = require('cinch.events')
 local extensions = require('cinch.extensions')
 local handler = require('cinch.handler')
+local keep = require('cinch.keep')
 local loader = require('cinch.loader')
 local modules = require('cinch.modules')
 local pack = require('cinch.pack')
@@ -75,8 +76,8 @@ end
 ---@field disable_runtime? string[] Neovim's own plugins not to load: 'netrwPlugin', 'gzip', 'tutor'; default {}
 ---@field module? boolean require() of a plugin's module loads the plugin; default true
 ---@field cmd_prefix? string the name of the user command; default 'Cinch'
----@field self? boolean|{ version?: any, tag?: string, branch?: string, commit?: string } update cinch as one of its
----plugins when it lives in vim.pack's folder; a table pins it, as in a spec; default true: its default branch
+---@field self? boolean|{ version?: any, tag?: string, branch?: string, commit?: string } keep cinch current through
+---vim.pack, in silence, when it lives in vim.pack's folder; a table pins it, as in a spec; default true: its default branch
 ---@field features? string[] modules under cinch.features to load; default { 'messages', 'stats', 'updates', 'ui' }
 ---@field extensions? table<string, table> extensions to load before any spec is read, each with its options; default {}
 ---@field [string] table a feature's options, under its name
@@ -213,78 +214,6 @@ end
 
 --- cinch's own folder: three levels up from this file.
 M.own_dir = vim.fs.dirname(vim.fs.dirname(vim.fs.dirname(debug.getinfo(1, 'S').source:sub(2))))
-
----@param path string
----@return string
-local function real(path)
-  -- Normalized: on Windows fs_realpath gives backslashes, vim.fs.dirname forward slashes.
-  return vim.fs.normalize(vim.uv.fs_realpath(path) or path)
-end
-
---- The url of a repo's origin remote, read from its .git/config.
----@param dir string
----@return string?
-local function origin_of(dir)
-  local f = io.open(vim.fs.joinpath(dir, '.git', 'config'))
-  if not f then
-    return
-  end
-  local text = f:read('*a')
-  f:close()
-  local section = text:match('%[remote "origin"%](.-)\n%[') or text:match('%[remote "origin"%](.*)$')
-  return section and section:match('\n%s*url%s*=%s*(%S+)')
-end
-
---- cinch as one of its own plugins, so the update check, `u` and `:Cinch update`
---- keep it current like the rest. Only when it lives in vim.pack's folder, where
---- the install clones it: a checkout anywhere else is yours to manage. A spec of
---- yours that lists it is used as it is.
----@param added cinch.Plugin[]
-local function adopt_self(added)
-  if (M.opts or defaults).self == false or vim.fs.dirname(real(M.own_dir)) ~= real(pack.dir) then
-    return
-  end
-  local name = vim.fs.basename(M.own_dir)
-  local p = state.plugins[name]
-  local src = not p and origin_of(M.own_dir)
-  if src then
-    local file = vim.fs.joinpath(M.own_dir, 'lua', 'cinch', 'init.lua')
-    local own = { src = src, name = name, load = 'now' }
-    -- `self = { tag = 'v1.0.0' }` pins it, with the keys a spec pins a plugin with.
-    local pin = (M.opts or defaults).self
-    if type(pin) == 'table' then
-      for _, k in ipairs({ 'version', 'tag', 'branch', 'commit' }) do
-        own[k] = pin[k]
-      end
-    end
-    p = spec.register({ { spec = own, origin = { file = file } } })[1]
-    added[#added + 1] = p
-  end
-  if p then
-    p.self = true
-  end
-end
-
---- Each extension in vim.pack's folder as one of your plugins, as cinch is itself, so
---- updates keep it current. A spec of yours that lists it is used as it is.
----@param added cinch.Plugin[]
-local function adopt_extensions(added)
-  for name, dir in vim.spairs(extensions.dirs) do
-    if vim.fs.dirname(real(dir)) == real(pack.dir) then
-      local base = vim.fs.basename(dir)
-      local p = state.plugins[base]
-      local src = not p and origin_of(dir)
-      if src then
-        local file = vim.fs.joinpath(dir, 'lua', 'cinch', 'extensions', name .. '.lua')
-        p = spec.register({ { spec = { src = src, name = base, load = 'now' }, origin = { file = file } } })[1]
-        added[#added + 1] = p
-      end
-      if p then
-        p.extension = name
-      end
-    end
-  end
-end
 
 ---@param name string
 ---@param start integer hrtime
@@ -577,6 +506,10 @@ local function activate(added, confirm, respecced)
     start({}, respecced)
     return
   end
+  if #install == 0 and next(keep.kept) and not pack.idle() then
+    -- None of yours to add: cinch and its extensions still go to vim.pack.
+    pack.add({})
+  end
   local wait = with_dependents(to_defer(install), install)
   local now = #wait == 0 and install
     or vim.tbl_filter(function(p)
@@ -657,9 +590,9 @@ function M.setup(opts)
     events.report(msg, levels.WARN)
   end
   local t = hrtime()
-  local added, respecced = spec.register(spec.collect(M.opts.spec, caller()))
-  adopt_self(added)
-  adopt_extensions(added)
+  -- cinch and its extensions are kept apart, in silence: none of your plugins.
+  keep.collect(M.own_dir, M.opts.self)
+  local added, respecced = spec.register(keep.drop(spec.collect(M.opts.spec, caller())))
   phase('specs', t)
   activate(added, M.opts.confirm, respecced)
   -- User CinchDone, for config code that runs once cinch has set everything up: now,
@@ -680,7 +613,7 @@ function M.add(specs, opts)
   if confirm == nil then
     confirm = (M.opts or defaults).confirm
   end
-  local added, respecced = spec.register(spec.collect({ specs }, caller()))
+  local added, respecced = spec.register(keep.drop(spec.collect({ specs }, caller())))
   activate(added, confirm, respecced)
   return added
 end
@@ -717,7 +650,7 @@ end
 ---@return cinch.Plugin[] missing what it tried to install
 function M.install(names, opts)
   local missing = vim.tbl_filter(function(p)
-    return not state.is_cinch(p) and p.state ~= 'disabled' and not vim.uv.fs_stat(vim.fs.joinpath(pack.dir, p.name))
+    return p.state ~= 'disabled' and not vim.uv.fs_stat(vim.fs.joinpath(pack.dir, p.name))
   end, names and resolve(names) or state.list)
   if #missing == 0 then
     events.report(names and 'already installed' or 'nothing to install: every plugin is on disk')
@@ -875,11 +808,11 @@ function M.del(names, opts)
   names = type(names) == 'table' and names or { names }
   -- Not cinch itself, the code doing the deleting, nor one of its extensions.
   names = vim.tbl_filter(function(name)
-    local p = state.plugins[name]
-    if p and p.self then
+    local k = keep.kept[name]
+    if k and k.self then
       events.report(('not deleted: `%s` is cinch itself'):format(name), levels.WARN)
       return false
-    elseif p and p.extension then
+    elseif k then
       events.report(('not deleted: `%s` is a cinch extension'):format(name), levels.WARN)
       return false
     end
@@ -912,9 +845,9 @@ end
 function M.confirm_del(names, opts)
   opts = opts or {}
   names = type(names) == 'table' and names or { names }
-  -- cinch itself is never deleted, so there is nothing to ask: del says why.
+  -- cinch and its extensions are never deleted, so there is nothing to ask: del says why.
   local selves = vim.tbl_filter(function(name)
-    return state.plugins[name] and state.plugins[name].self
+    return keep.kept[name] ~= nil
   end, names)
   if #selves > 0 then
     M.del(selves)

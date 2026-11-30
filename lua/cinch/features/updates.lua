@@ -253,6 +253,10 @@ function M.check(names, opts)
   if M.checking then
     return opts.notify and events.report('an update check is already running')
   end
+  -- cinch and its extensions come along, apart and in silence.
+  if not names then
+    require('cinch.keep').update()
+  end
   local plugins = vim.tbl_filter(function(p)
     return p.path ~= nil and (not names or vim.list_contains(names, p.name))
   end, state.list)

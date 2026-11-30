@@ -204,7 +204,7 @@ end
 ---@return table
 function M.summary()
   local s = {
-    plugins = { total = #state.yours() },
+    plugins = { total = #state.list },
     by_state = {},
     by_when = { now = 0, later = 0, trigger = 0 },
     loaded_by = {},
@@ -222,7 +222,7 @@ function M.summary()
   for _, ms in pairs(M.phases) do
     s.startup.cinch = s.startup.cinch + ms
   end
-  for _, p in ipairs(state.yours()) do
+  for _, p in ipairs(state.list) do
     s.by_state[p.state] = (s.by_state[p.state] or 0) + 1
     if p.when then
       s.by_when[p.when] = s.by_when[p.when] + 1
@@ -762,7 +762,7 @@ local function record()
   events.on('Later', window)
   events.on('State', function(d)
     local p = d.plugin
-    if d.to == 'loading' and not state.is_cinch(p) then
+    if d.to == 'loading' then
       local span = { kind = 'plugin', name = p.name, start = M.now(), reason = d.reason }
       if keep(span) then
         loading[p], busy = span, busy + 1
@@ -903,10 +903,6 @@ function M.setup(opts)
     M.phases[d.name] = (M.phases[d.name] or 0) + d.ms
   end)
   events.on('Load', function(d)
-    -- cinch and its extensions are in no count: they were running before anything loaded.
-    if state.is_cinch(d.plugin) then
-      return
-    end
     M.plugins[d.plugin.name] = {
       order = d.plugin.order,
       reason = d.reason,
