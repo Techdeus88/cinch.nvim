@@ -20,7 +20,7 @@ end
 ---@param title string
 ---@param note? string
 local function heading(c, title, note)
-  c:add({ { ' ' .. title, 'CinchSection' }, { note and ('  ' .. note) or '', 'CinchMuted' } })
+  c:add({ { ' ' .. canvas.title(title), 'CinchSection' }, { note and ('  ' .. note) or '', 'CinchMuted' } })
 end
 
 -- Stats -------------------------------------------------------------------------
@@ -335,7 +335,7 @@ function M.log(width, ctx)
       { look[1] .. ' ', look[2] },
       { fit(m.source, 9), 'CinchKey' },
       { lines[1] or '', look[2] ~= 'CinchMuted' and look[2] or nil },
-    })
+    }, { stop = true })
     for i = 2, #lines do
       c:add({ { (' '):rep(21) .. lines[i], 'CinchMuted' } })
     end

@@ -31,6 +31,7 @@ local M = {}
 ---@field [2] fun() what they do
 ---@field [3] string what they do, in words, for ? and the mapping's desc
 ---@field asked? 'answer'|'no' while a row asks: `answer` still runs, `no` answers no; any other key waits
+---@field hide? boolean left off the ? screen, which says it its own way
 
 ---@return table?
 local function updates()
@@ -183,6 +184,32 @@ function M.make(w)
     end
   end
 
+  --- Move the cursor `dir` lines that it stops on: rows, section titles, log entries,
+  --- never a blank line, a rule or a note. Where nothing is a stop, as in Stats, scroll.
+  ---@param dir 1|-1
+  local function step(dir)
+    return function()
+      local c, n = ui.canvas, vim.v.count1
+      if not (c and c:has_stops()) then
+        vim.cmd.normal({ n .. vim.keycode(dir > 0 and '<C-e>' or '<C-y>'), bang = true })
+        return
+      end
+      local l = api.nvim_win_get_cursor(ui.list)[1]
+      local last = api.nvim_buf_line_count(api.nvim_win_get_buf(ui.list))
+      for _ = 1, n do
+        local nxt = l + dir
+        while nxt >= 1 and nxt <= last and not c:stop(nxt) do
+          nxt = nxt + dir
+        end
+        if nxt < 1 or nxt > last then
+          break
+        end
+        l = nxt
+      end
+      api.nvim_win_set_cursor(ui.list, { l, 0 })
+    end
+  end
+
   --- On a section title, fold or open it; on a row, show or hide the details pane.
   local function fold()
     local line = api.nvim_win_get_cursor(ui.list)[1]
@@ -295,6 +322,8 @@ function M.make(w)
 
   ---@type cinch.ui.Key[]
   local list = {
+    { { 'j', '<Down>' }, step(1), 'down to the next row', hide = true },
+    { { 'k', '<Up>' }, step(-1), 'up to the row before', hide = true },
     {
       { '<CR>' },
       fold,
@@ -395,6 +424,17 @@ function M.make(w)
         w.redraw()
       end,
       'check for updates in the background: the selected plugins, or all',
+    },
+    {
+      { 'C' },
+      function()
+        local u = updates()
+        if u then
+          u.check(nil, { notify = true })
+          w.redraw()
+        end
+      end,
+      'check every plugin for updates in the background',
     },
     { { 'd' }, delete, 'delete the plugin, or the ones selected, from disk, once you confirm: always asks' },
     {
@@ -531,11 +571,13 @@ end
 function M.help(width, keys)
   local canvas = require('cinch.features.ui.canvas')
   local c = canvas.new(width)
-  c:add({ { ' keys', 'CinchSection' } })
+  c:add({ { ' Keys', 'CinchSection' } })
   c:blank()
   c:add({ { '   ' .. canvas.fit('j k', 16), 'CinchKey' }, { 'move up/down' } })
   for _, k in ipairs(keys) do
-    c:add({ { '   ' .. canvas.fit(table.concat(k[1], ' '), 16), 'CinchKey' }, { k[3] } })
+    if not k.hide then
+      c:add({ { '   ' .. canvas.fit(table.concat(k[1], ' '), 16), 'CinchKey' }, { k[3] } })
+    end
   end
   return c
 end

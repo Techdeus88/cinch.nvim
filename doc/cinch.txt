@@ -624,7 +624,9 @@ many more, like `main, +3`), Tags (the newest and how many more), Config and
 Opts, then Init, Build and After when it has them, Deps and Needed by, the
 last lines of its build Output, live while it builds, and Spec last, styled
 like Path. A line with nothing to show is left out: Branches, Tags and Update
-come from the last update check. `gx` opens the url. In a window narrower than 130 columns, where the list could not fit
+come from the last update check. The pane's bottom border shows the keys for
+the plugin, each on its shade: `c/C` Check, `u/U` Update, `d` Delete and `s`
+Sync. `gx` opens the url. In a window narrower than 130 columns, where the list could not fit
 a whole row beside the pane, the pane sits under the list instead.
 
 The window's colors come from your colorscheme: the diagnostic colors where
@@ -692,7 +694,10 @@ Log shows every step and message, oldest first.
 ------------------------------------------------------------------------------
 KEYS                                                              *cinch-keys*
 
-  `j`, `k`            Move up/down; the details pane, when open, follows.
+  `j`, `k`            Move up/down between rows and section titles only,
+                    never a blank line, a rule or the filters; in Log
+                    between entries, and in Stats they scroll. The details
+                    pane, when open, follows.
   `<CR>`              Toggle details on a row; on a section title, or a
                     Profile entry, fold or open it.
   `1` - `5`           Show all plugins, or only the loaded, waiting,
@@ -705,7 +710,8 @@ KEYS                                                              *cinch-keys*
   `b`                 Run its build.
   `u`                 Apply its pending update, once you confirm.
   `U`                 Apply every pending update, once you confirm.
-  `c`                 Check for updates.
+  `c`                 Check for updates: the selected plugins, or all.
+  `C`                 Check every plugin for updates.
   `s`                 Sync, as |:Cinch-sync| does.
   `d`                 Delete the plugin under the cursor from disk, once you
                     confirm.

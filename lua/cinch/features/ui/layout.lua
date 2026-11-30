@@ -15,6 +15,7 @@ local M = {}
 ---@field tall boolean the tall height, after `-`
 ---@field even boolean the list and the pane share the width evenly, after `=`
 ---@field split boolean the pane is on show, beside or under the list
+---@field hints? boolean the pane's bottom border shows the Plugins keys
 ---@field op? cinch.ui.Op an install, check, update or delete under way, or just ended
 ---@field notice? { text: string, level: integer } a message for the footer, when no operation has it
 ---@field input? string the prompt and the text being typed
@@ -147,6 +148,20 @@ function M.footer(width, s)
 end
 
 --- The configs of the backdrop, the header, the list, the pane and the footer, for `s`.
+-- The keys the details pane's bottom border shows in the Plugins view.
+local hint_keys = { { 'c/C', 'Check' }, { 'u/U', 'Update' }, { 'd', 'Delete' }, { 's', 'Sync' } }
+
+--- Each key on its shade, then what it does.
+---@return { [1]: string, [2]: string }[]
+function M.hints()
+  local out = {}
+  for _, k in ipairs(hint_keys) do
+    out[#out + 1] = { ' ' .. k[1] .. ' ', 'CinchHintKey' }
+    out[#out + 1] = { ' ' .. k[2] .. ' ', 'CinchHintLabel' }
+  end
+  return out
+end
+
 ---@param s cinch.ui.Shape
 ---@return table<string, vim.api.keyset.win_config>
 function M.configs(s)
@@ -184,6 +199,11 @@ function M.configs(s)
     local lh = math.max(1 + edge, math.floor(middle * 0.55))
     list = box(top, col, w, lh)
     pane = box(top + lh, col, w, middle - lh, { hide = false })
+  end
+  -- The Plugins keys in the pane's bottom border; an empty footer clears them elsewhere.
+  pane.footer = ''
+  if s.split and s.hints and border ~= 'none' then
+    pane.footer, pane.footer_pos = M.hints(), 'center'
   end
   -- Under the windows, over everything else: the editor dimmed behind them.
   local backdrop = {

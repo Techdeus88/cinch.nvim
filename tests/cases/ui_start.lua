@@ -37,6 +37,17 @@ H.after_startup(function()
   H.press('<CR>')
   H.eq(hidden(), false, '<CR> on a row shows the pane')
   H.eq(pane():find('alpha.nvim', 1, true) ~= nil, true, 'with that plugin')
+  local function footer()
+    local f = api.nvim_win_get_config(w.pane).footer
+    return type(f) == 'table' and table.concat(vim.tbl_map(function(ch)
+      return ch[1]
+    end, f)) or f
+  end
+  H.eq(footer(), ' c/C  Check  u/U  Update  d  Delete  s  Sync ', 'its bottom border shows the keys')
+  H.eq(api.nvim_win_get_config(w.pane).footer[1][2], 'CinchHintKey', 'each key on its shade')
+  H.press('<Tab>')
+  H.eq(footer() or '', '', 'only in the Plugins view')
+  H.press('<S-Tab>')
   H.eq(widths(), { 75, 75 }, 'start_even opens the list and the pane 50/50')
   H.press('<CR>')
   H.eq(hidden(), true, '<CR> again hides it')

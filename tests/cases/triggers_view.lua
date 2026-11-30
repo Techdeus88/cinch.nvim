@@ -42,11 +42,11 @@ H.after_startup(function()
   local c = view.list(100, ctx)
   local lines = c.lines
   local ev, ft, cmd, keys, sched =
-    at(lines, ' events 3'),
-    at(lines, ' filetypes 1'),
-    at(lines, ' commands 1'),
-    at(lines, ' keys 1'),
-    at(lines, ' schedule 3')
+    at(lines, ' Events 3'),
+    at(lines, ' Filetypes 1'),
+    at(lines, ' Commands 1'),
+    at(lines, ' Keys 1'),
+    at(lines, ' Schedule 3')
   H.eq(
     { ev ~= nil, ft ~= nil, cmd ~= nil, keys ~= nil, sched ~= nil },
     { true, true, true, true, true },

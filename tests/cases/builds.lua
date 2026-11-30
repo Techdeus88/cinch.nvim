@@ -145,7 +145,7 @@ H.after_startup(function()
   H.eq(row:find('^   %S') ~= nil, true, 'two cells in, under the working title')
   local lines = plugins.list(120, ctx).lines
   local title = vim.iter(ipairs(lines)):find(function(_, l) ---@param l string
-    return l:find('^ ▾ working') ~= nil
+    return l:find('^ ▾ Working') ~= nil
   end)
   local after = title + 1
   while lines[after]:find('^   %S') do

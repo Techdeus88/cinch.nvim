@@ -37,6 +37,9 @@ M.highlights = {
   CinchUrlPath = 'Underlined',
   CinchCommit = 'Constant',
   CinchLoadType = 'Identifier',
+  -- The keys in the details pane's border: a key on its shade, then what it does.
+  CinchHintKey = 'PmenuSel',
+  CinchHintLabel = 'Special',
   -- `all good to go`: its own color, apart from every way a plugin loads.
   CinchUpToDate = 'Identifier',
   CinchBackdrop = 'CinchBackdropDefault',
@@ -331,6 +334,10 @@ function M.define_colors(rounded)
   local load_type =
     tone({ { 'Identifier' }, { 'Function' }, { 'Statement' }, { 'Type' }, { 'Special' }, { 'Constant' } }, states)
   own('CinchLoadType', { fg = load_type or text })
+  -- The details pane's key hints: each key on a shade of the hue, its name in the hue.
+  local hint = tone({ { 'Special' }, { 'Function' }, { 'Identifier' } }) or text
+  own('CinchHintKey', { fg = hint, bg = blend(hint, base, 0.2) })
+  own('CinchHintLabel', { fg = hint })
   -- A folder and a url, each in a hue of its own. The folder's name is bold on its dimmed
   -- parents; the url is underlined, a link, its host dimmed before the path.
   local dir, dir_raw = tone({ { 'Directory' }, { 'Function' } })
@@ -396,6 +403,7 @@ end
 ---@field hls { [1]: integer, [2]: integer, [3]: integer, [4]: string }[] 0-based line, start col, end col, group
 ---@field rows table<integer, string> 1-based line -> plugin name
 ---@field sections table<integer, string> 1-based line -> section key
+---@field stops table<integer, true> 1-based lines the cursor also stops on, a log entry say
 ---@field line_hls table<integer, string> 1-based line -> group for the whole line
 ---@field width integer
 local Canvas = {}
@@ -404,12 +412,16 @@ Canvas.__index = Canvas
 ---@param width integer
 ---@return cinch.ui.Canvas
 function M.new(width)
-  return setmetatable({ lines = {}, hls = {}, rows = {}, sections = {}, line_hls = {}, width = width }, Canvas)
+  return setmetatable(
+    { lines = {}, hls = {}, rows = {}, sections = {}, stops = {}, line_hls = {}, width = width },
+    Canvas
+  )
 end
 
 --- Add one line from { text, group? } chunks.
 ---@param chunks { [1]: string, [2]?: string }[]
----@param at? { plugin?: string, section?: string, line_hl?: string } what the line belongs to, and a shade over it
+---@param at? { plugin?: string, section?: string, stop?: boolean, line_hl?: string } what the line belongs to,
+---whether the cursor stops on it, and a shade over it
 function Canvas:add(chunks, at)
   local parts, col = {}, 0
   for _, c in ipairs(chunks) do
@@ -427,9 +439,25 @@ function Canvas:add(chunks, at)
   if at and at.section then
     self.sections[#self.lines] = at.section
   end
+  if at and at.stop then
+    self.stops[#self.lines] = true
+  end
   if at and at.line_hl then
     self.line_hls[#self.lines] = at.line_hl
   end
+end
+
+--- Whether the cursor stops on line `l`: a row, a section title, or a line marked to.
+---@param l integer
+---@return boolean
+function Canvas:stop(l)
+  return self.rows[l] ~= nil or self.sections[l] ~= nil or self.stops[l] == true
+end
+
+--- Whether the cursor has anywhere to stop; where not, as in Stats, j and k scroll.
+---@return boolean
+function Canvas:has_stops()
+  return next(self.rows) ~= nil or next(self.sections) ~= nil or next(self.stops) ~= nil
 end
 
 function Canvas:blank()
@@ -606,6 +634,32 @@ function M.flatten(t)
   end
   walk(t, '', 0)
   return out
+end
+
+-- Connecting words a title keeps lower case after its first word.
+local small = {}
+for _, w in ipairs({ 'a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'from', 'in', 'is' }) do
+  small[w] = true
+end
+for _, w in ipairs({ 'nor', 'of', 'on', 'or', 'per', 'the', 'to', 'via', 'with' }) do
+  small[w] = true
+end
+
+--- Title Case, for section titles: each word capitalized, but a connecting word after
+--- the first, and a name with a dot such as vim.pack, as they are.
+---@param s string
+---@return string
+function M.title(s)
+  local i = 0
+  return (
+    s:gsub('%S+', function(w)
+      i = i + 1
+      if w:find('.', 1, true) or (i > 1 and small[w:lower()]) then
+        return w
+      end
+      return w:sub(1, 1):upper() .. w:sub(2)
+    end)
+  )
 end
 
 --- A path relative to the config dir, or with ~ for the home dir.

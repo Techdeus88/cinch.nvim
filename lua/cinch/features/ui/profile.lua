@@ -128,7 +128,9 @@ local function draw(d, n, depth, parent)
   local folded = d.ctx.folded[key]
   local has = #n.children > 0
   local marker = has and (folded and '▸ ' or '▾ ') or '  '
-  local line = { { (' '):rep(1 + depth * 2) .. marker, 'CinchMuted' } }
+  -- A group is a section: its fold mark and title Title Case, in the section color.
+  local group = n.kind == 'group'
+  local line = { { (' '):rep(1 + depth * 2) .. marker, group and 'CinchSection' or 'CinchMuted' } }
   local used = cells(line[1][1])
   if n.kind == 'plugin' then
     local k = kind(n.reason)
@@ -136,7 +138,7 @@ local function draw(d, n, depth, parent)
     line[#line + 1] = { rows.glyph(k) .. ' ', text }
     used = used + cells(line[#line][1])
   end
-  local label = n.label
+  local label = group and canvas.title(n.label) or n.label
   local note = n.kind == 'plugin' and plugin_note(n, d.stats)
     or n.kind == 'func' and func_note(n)
     or n.kind == 'timed' and timed_note(n)
@@ -221,7 +223,7 @@ local function draw_loads(c, stats, filter, min)
   table.sort(list, function(a, b)
     return a.ms > b.ms or (a.ms == b.ms and a.name < b.name)
   end)
-  c:add({ { ' load times', 'CinchSection' } })
+  c:add({ { ' Load Times', 'CinchSection' } })
   local name_w = 4
   for _, r in ipairs(list) do
     name_w = math.max(name_w, cells(r.name))
@@ -257,7 +259,7 @@ function M.list(width, ctx)
   local tree = stats.profile()
   local by_time = ctx.profile_sort == 'time'
   local min = ctx.profile_min or 0
-  local notes = { by_time and 'by time' or 'in order' }
+  local notes = { by_time and 'by time' or 'order' }
   if stats.opts.profile == 'functions' then
     notes[#notes + 1] = 'functions on'
   end
@@ -265,7 +267,7 @@ function M.list(width, ctx)
     notes[#notes + 1] = 'over ' .. canvas.ms(min)
   end
   -- How the tree is shown; the view's name is already in the header.
-  c:add({ { ' ' .. table.concat(notes, ' · '), 'CinchMuted' } })
+  c:add({ { ' ' .. canvas.title(table.concat(notes, ' · ')), 'CinchMuted' } })
   if ctx.filter then
     c:add({ { ' / ' .. ctx.filter, 'CinchKey' } })
   end

@@ -235,7 +235,7 @@ local function install_section(c, ctx, list)
   end
   local open = not ctx.folded.installing
   c:add({
-    { (open and ' ▾ ' or ' ▸ ') .. 'installing', 'CinchSection' },
+    { (open and ' ▾ ' or ' ▸ ') .. 'Installing', 'CinchSection' },
     { ' ' .. #list, 'CinchMuted' },
   }, { section = 'installing' })
   local m = canvas.spinner[ctx.tick % #canvas.spinner + 1]
@@ -317,7 +317,7 @@ function M.list(width, ctx)
     if titled then
       local fold = open and ' ▾ ' or ' ▸ '
       local title = s.chunks and vim.list_extend({ { fold, 'CinchSection' } }, s.chunks)
-        or { { fold .. s.title, 'CinchSection' }, { ' ' .. #list, 'CinchMuted' } }
+        or { { fold .. canvas.title(s.title), 'CinchSection' }, { ' ' .. #list, 'CinchMuted' } }
       c:add(canvas.clip(title, c.width - 1), { section = s.key })
       gap = true
     end

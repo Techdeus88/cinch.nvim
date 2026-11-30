@@ -51,7 +51,7 @@ end, { priority = 90 })
 ---@return integer? count the installing section says it holds; nil without one
 local function installing_count()
   for _, l in ipairs(list_lines()) do
-    local n = l:match('^ ▾ installing (%d+)$')
+    local n = l:match('^ ▾ Installing (%d+)$')
     if n then
       return tonumber(n)
     end
@@ -70,7 +70,7 @@ events.on('Progress', function(d)
         installing = installing_count(),
         -- Still cloning: its row is in the installing section, with how far it is.
         cloning = text:find(vim.pesc(d.name) .. ' %d+%% ━') ~= nil,
-        working = text:find('▾ working', 1, true) ~= nil,
+        working = text:find('▾ Working', 1, true) ~= nil,
         -- Landed: its own row, the way the Plugins view draws it, not indented under a title.
         row = text:find('\n %S+ ' .. vim.pesc(d.name) .. ' ') ~= nil,
         top = vim.api.nvim_win_call(list, function()
@@ -100,7 +100,7 @@ H.after_startup(function()
     { 'Installing plugins (0/5)', true },
     'the overall count and the graph in the footer, nothing else: ' .. seen.first_footer
   )
-  H.eq(vim.list_contains(seen.first_lines, ' ▾ installing 5'), true, 'a row for each plugin, under its section')
+  H.eq(vim.list_contains(seen.first_lines, ' ▾ Installing 5'), true, 'a row for each plugin, under its section')
   local first = table.concat(seen.first_lines, '\n')
   H.eq(select(2, first:gsub('\n   %S+ [%w.-]+ 0%% ━', '')), 5, 'every row with how far it is: ' .. first)
   H.eq(#seen.progress >= 3, true, 'progress arrives for each plugin')
@@ -135,11 +135,11 @@ H.after_startup(function()
   local done = table.concat(seen.done_lines, '\n')
   H.eq(seen.done_footer:find('Installed 4 of 5 plugins', 1, true) ~= nil, true, 'the outcome, when it ends')
   H.eq(done:find('not installed', 1, true) ~= nil, true, 'and which one failed, on its official row')
-  H.eq(done:find('▾ installing', 1, true), nil, 'with no installing section left')
+  H.eq(done:find('▾ Installing', 1, true), nil, 'with no installing section left')
 
   H.wait(function()
     local text = table.concat(list_lines(), '\n')
-    return text:find('▾ installing', 1, true) == nil
+    return text:find('▾ Installing', 1, true) == nil
       and text:find(' alpha%.nvim ') ~= nil
       and H.footer():find('Install', 1, true) == nil
   end, 'the Plugins view, once the ending has had its moment')

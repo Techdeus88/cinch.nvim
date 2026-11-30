@@ -227,6 +227,7 @@ local function shape()
     tall = ui.tall,
     even = ui.even,
     split = ui.details and paned[ui.view] ~= nil and not ui.help,
+    hints = ui.view == 'plugins',
     view = ui.view,
     views = M.views,
     help = ui.help,
@@ -488,11 +489,35 @@ local function read_orphans()
   end
 end
 
---- The cursor moved: select the plugin under it and show it in the pane.
+--- The line the cursor may stop on nearest `l`, below it first: what a click, gg or G
+--- lands on when it is a blank line, a rule or a note.
+---@param c cinch.ui.Canvas
+---@param l integer
+---@return integer
+local function nearest_stop(c, l)
+  for dir = 1, -1, -2 do
+    for at = l, dir > 0 and #c.lines or 1, dir do
+      if c:stop(at) then
+        return at
+      end
+    end
+  end
+  return l
+end
+
+--- The cursor moved: keep it on a line it stops on, select the plugin under it and show
+--- it in the pane.
 local function on_cursor()
   local c = ui.canvas
+  if not (c and M.is_open()) then
+    return
+  end
+  local l = api.nvim_win_get_cursor(ui.list)[1]
+  if c:has_stops() and not c:stop(l) then
+    return api.nvim_win_set_cursor(ui.list, { nearest_stop(c, l), 0 })
+  end
   local field = paned[ui.view]
-  if not (c and M.is_open()) or not field or ui.help then
+  if not field or ui.help then
     return
   end
   local id = c.rows[api.nvim_win_get_cursor(ui.list)[1]]

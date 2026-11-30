@@ -293,7 +293,8 @@ local function section(c, ctx, key, icon, title, list, kind)
   end, list)
   c:add({
     { open and ' ▾ ' or ' ▸ ', 'CinchSection' },
-    { icon .. ' ' .. title, select(2, canvas.kind_hl(kind)) },
+    { icon .. ' ', select(2, canvas.kind_hl(kind)) },
+    { canvas.title(title), 'CinchSection' },
     { ' ' .. #list, 'CinchMuted' },
     { waiting > 0 and ('  %d waiting to fire'):format(waiting) or '', 'CinchWaiting' },
   }, { section = key })
