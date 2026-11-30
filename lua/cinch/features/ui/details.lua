@@ -35,6 +35,54 @@ local function kv(c, key, chunks)
   c:add(out)
 end
 
+--- A value in parts, each its own color, cut to more lines at the pane's width: a
+--- folder or a url has no spaces to wrap at.
+---@param c cinch.ui.Canvas
+---@param key string
+---@param chunks { [1]: string, [2]: string }[]
+local function kv_parts(c, key, chunks)
+  local w = c.width - key_w - 2
+  local lines, row, used = {}, {}, 0
+  for _, ch in ipairs(chunks) do
+    local text = ''
+    for _, char in ipairs(vim.fn.split(ch[1], [[\zs]])) do
+      local n = cells(char)
+      if used > 0 and used + n > w then
+        if text ~= '' then
+          row[#row + 1] = { text, ch[2] }
+        end
+        lines[#lines + 1], row, used, text = row, {}, 0, ''
+      end
+      text, used = text .. char, used + n
+    end
+    if text ~= '' then
+      row[#row + 1] = { text, ch[2] }
+    end
+  end
+  lines[#lines + 1] = row
+  for i, r in ipairs(lines) do
+    c:add({ { ' ' .. fit(i == 1 and key or '', key_w), 'CinchMuted' }, unpack(r) })
+  end
+end
+
+--- A path: its parent folders dimmed, its last part bold.
+---@param c cinch.ui.Canvas
+---@param key string
+---@param shown string the path as shown
+---@param suffix? string after the last part, `:12` say
+local function kv_path(c, key, shown, suffix)
+  local parents = shown:match('^(.*/)') or ''
+  kv_parts(c, key, { { parents, 'CinchDir' }, { shown:sub(#parents + 1) .. (suffix or ''), 'CinchDirName' } })
+end
+
+--- A url, underlined: its scheme and host dimmed, then the path on it.
+---@param c cinch.ui.Canvas
+---@param src string
+local function kv_url(c, src)
+  local host = src:match('^%a[%w+.-]*://[^/]*/') or src:match('^[^@/]+@[^:/]+:') or ''
+  kv_parts(c, 'Source', { { host, 'CinchUrl' }, { src:sub(#host + 1), 'CinchUrlPath' } })
+end
+
 --- How it loads, in words next to the icons.
 ---@param p cinch.Plugin
 ---@return { [1]: string, [2]?: string }[]
@@ -54,80 +102,152 @@ local function load_line(p)
   return { { text, select(2, canvas.kind_hl(p.when)) } }
 end
 
+--- The name on top, alone, and a rule under it.
+---@param c cinch.ui.Canvas
+---@param name string
+local function pane_title(c, name)
+  c:add({ { ' ' .. fit(name, c.width - 2), 'CinchTitle' } })
+  c:add({ { ' ' .. ('─'):rep(c.width - 2), 'CinchRule' } })
+end
+
+--- Its light, state and load time; for a failed plugin, the error in full.
 ---@param c cinch.ui.Canvas
 ---@param p cinch.Plugin
-local function pane_header(c, p)
+---@param sec string
+local function pane_status(c, p, sec)
   local ic, ic_hl = mark(p, 0)
-  local status = ic .. ' ' .. (section_of(p) == 'working' and (p.activity or 'loading') or p.state)
+  local status = ic .. ' ' .. (sec == 'working' and (p.activity or 'loading') or p.state)
   local ms = load_ms(p)
   if ms then
     status = status .. ' · ' .. canvas.ms(ms)
   end
-  local name_w = c.width - cells(status) - 3
-  c:add({ { ' ' .. fit(p.name, name_w), 'CinchTitle' }, { ' ' .. status .. ' ', ic_hl } })
-  c:add({ { ' ' .. ('─'):rep(c.width - 2), 'CinchRule' } })
+  kv(c, 'Status', { { status, ic_hl } })
+  if sec ~= 'failed' then
+    return
+  end
+  -- Wrapped, not cut: an error is the one thing to read in full.
+  local n = 0
+  for _, line in ipairs(vim.split(p.err or '', '\n', { trimempty = true })) do
+    for _, part in ipairs(canvas.wrap(line, c.width - key_w - 2)) do
+      n = n + 1
+      kv(c, n == 1 and 'Error' or '', { { part, 'CinchFailed' } })
+    end
+  end
+  if (p.err or ''):find('set `main`') then
+    kv(c, 'Fix', { { "set main = '<module>' in the spec" } })
+  end
+  kv(c, 'Failed in', { { p.failed_in or '?' } })
 end
 
---- The last lines of its build's output: live while it builds, else the last build's.
+--- How it loads; once loaded, its place in the load order and when. A plugin that is
+--- off says why instead.
 ---@param c cinch.ui.Canvas
 ---@param p cinch.Plugin
-local function pane_output(c, p)
-  local log = p.build_log or {}
-  local first = math.max(1, #log - 11)
-  for i = first, #log do
-    kv(c, i == first and 'output' or '', { { log[i], 'CinchMuted' } })
+---@param sec string
+local function pane_load(c, p, sec)
+  if sec == 'disabled' then
+    local why = rows.off_reason(p)
+    return kv(c, 'Load', why and { { why } } or join(rows.load_items(p, dependents()[p.name] or {})))
   end
+  local chunks = load_line(p)
+  if sec == 'loaded' then
+    local stats = feature('stats')
+    local at = stats and stats.plugins[p.name] and stats.plugins[p.name].at
+    local order = vim.trim((p.order and ('#' .. p.order) or '') .. (at and (' at ' .. canvas.ms(at)) or ''))
+    if order ~= '' then
+      chunks[#chunks + 1] = { ' · ' .. order, 'CinchMuted' }
+    end
+  end
+  kv(c, 'Load', chunks)
 end
 
---- Where the plugin lives and what it is at: its folder, its url, the branch it
---- follows, the version you asked for when that is not a branch, the commit on
---- disk, and its readme. Branches and tags are what vim.pack.get gave the last update
---- check: none for a plugin installed since.
+--- One of a list and how many more: `main, +3`.
+---@param first string
+---@param all string[]
+---@return { [1]: string, [2]?: string }[]
+local function one_and_more(first, all)
+  local chunks = { { first } }
+  if #all > 1 then
+    chunks[2] = { (', +%d'):format(#all - 1), 'CinchMuted' }
+  end
+  return chunks
+end
+
+--- Where it comes from and lives, and what it is at: its url, its folder, the version
+--- you asked for, the commit on disk, whether an update waits, and its branches and
+--- tags. Branches and tags are what vim.pack.get gave the last update check, and none
+--- for a plugin installed since; a line with nothing to show is left out.
 ---@param c cinch.ui.Canvas
 ---@param p cinch.Plugin
 local function pane_where(c, p)
+  kv_url(c, p.src)
   local path = p.path or vim.fs.joinpath(require('cinch.pack').dir, p.name)
-  local on_disk = vim.uv.fs_stat(path) ~= nil
-  if on_disk then
-    kv(c, 'dir', { { vim.fn.fnamemodify(path, ':~'), 'CinchLink' } })
+  if vim.uv.fs_stat(path) then
+    kv_path(c, 'Path', vim.fn.fnamemodify(path, ':~'))
   end
-  kv(c, 'url', { { p.src, 'CinchLink' } })
-  local updates = feature('updates')
-  local refs = updates and updates.refs[p.name]
-  local branches = refs and refs.branches or {}
-  local version = p.version
-  -- The branch it follows: the one you named, or the default when you named none.
-  local branch = type(version) == 'string' and vim.list_contains(branches, version) and version
-    or version == nil and branches[1]
-  if branch then
-    local tags = #refs.tags
-    kv(c, 'branch', { { branch }, { (' · %d tag%s'):format(tags, tags == 1 and '' or 's'), 'CinchMuted' } })
-  end
-  if version ~= nil and not branch then
-    kv(c, 'version', { { canvas.value(version) } })
+  if p.version ~= nil then
+    kv(c, 'Version', { { canvas.value(p.version) } })
   end
   if p.rev then
-    kv(c, 'commit', { { p.rev:sub(1, 7), 'CinchCommit' } })
+    kv(c, 'Revision', { { p.rev:sub(1, 7), 'CinchCommit' } })
   end
-  local readme = on_disk and vim.fn.glob(path .. '/[Rr][Ee][Aa][Dd][Mm][Ee]*', false, true)[1]
-  if readme then
-    kv(c, 'readme', { { vim.fs.basename(readme) } })
-  end
-end
-
----@param c cinch.ui.Canvas
----@param p cinch.Plugin
-local function pane_updates(c, p)
   local updates = feature('updates')
+  local refs = updates and updates.refs[p.name]
   local u = updates and updates.results[p.name]
   if u then
-    kv(c, 'update', { { ('↑ %d commit%s'):format(#u.commits, #u.commits == 1 and '' or 's'), 'CinchUpdate' } })
+    kv(c, 'Update', { { ('↑ %d commit%s'):format(#u.commits, #u.commits == 1 and '' or 's'), 'CinchUpdate' } })
     for i, commit in ipairs(u.commits) do
       if i > 8 then
         kv(c, '', { { ('… %d more'):format(#u.commits - 8), 'CinchMuted' } })
         break
       end
       kv(c, '', { { commit.hash .. ' ', 'CinchMuted' }, { commit.subject } })
+    end
+  elseif refs and not updates.failed[p.name] then
+    kv(c, 'Update', { { 'up to date', 'CinchUpToDate' } })
+  end
+  if refs and #refs.branches > 0 then
+    -- The branch it follows first: the one you named, else the default.
+    local named = type(p.version) == 'string' and vim.list_contains(refs.branches, p.version)
+    kv(c, 'Branches', one_and_more(named and p.version or refs.branches[1], refs.branches))
+  end
+  if refs and #refs.tags > 0 then
+    kv(c, 'Tags', one_and_more(refs.tags[1], refs.tags))
+  end
+end
+
+---@param c cinch.ui.Canvas
+---@param p cinch.Plugin
+local function pane_config(c, p)
+  local d = p.data
+  local opts = p.state == 'loaded' and p.opts_used or d.opts
+  if type(d.config) == 'function' then
+    kv(c, 'Config', { { canvas.value(d.config) } })
+  elseif p.main_used then
+    kv(c, 'Config', { { ("require('%s').setup(opts)"):format(p.main_used) } })
+  elseif d.config == true or d.opts ~= nil then
+    kv(c, 'Config', { { ("require('%s').setup(opts)"):format(d.main or '…'), 'CinchMuted' } })
+  end
+  if type(opts) == 'function' then
+    kv(c, 'Opts', { { canvas.value(opts), 'CinchMuted' }, { '  runs when it loads', 'CinchMuted' } })
+  elseif type(opts) == 'table' and next(opts) == nil then
+    kv(c, 'Opts', { { '{}', 'CinchMuted' } })
+  elseif type(opts) == 'table' then
+    local flat = canvas.flatten(opts)
+    local kw = 0
+    for _, pair in ipairs(flat) do
+      kw = math.max(kw, cells(pair[1]))
+    end
+    -- Keys keep their width; values give way first.
+    kw = math.min(kw, c.width - key_w - 14)
+    for i, pair in ipairs(flat) do
+      kv(c, i == 1 and 'Opts' or '', { { fit(pair[1], kw) .. ' = ', 'CinchKey' }, { pair[2] } })
+    end
+  end
+  for _, hook in ipairs({ 'init', 'build', 'after' }) do
+    if d[hook] ~= nil then
+      local key = hook:sub(1, 1):upper() .. hook:sub(2)
+      kv(c, key, { { type(d[hook]) == 'string' and d[hook] or canvas.value(d[hook]), 'CinchMuted' } })
     end
   end
 end
@@ -142,50 +262,28 @@ local function pane_deps(c, p)
       chunks[#chunks + 1] = { (i > 1 and ', ' or '') .. name .. ' ' }
       chunks[#chunks + 1] = { ic, hl }
     end
-    kv(c, 'deps', chunks)
+    kv(c, 'Deps', chunks)
   end
   local needed = dependents()[p.name]
   if needed then
-    kv(c, 'needed by', { { table.concat(needed, ', '), 'CinchDep' } })
+    kv(c, 'Needed by', { { table.concat(needed, ', '), 'CinchDep' } })
   end
 end
 
+--- The last lines of its build's output: live while it builds, else the last build's.
 ---@param c cinch.ui.Canvas
 ---@param p cinch.Plugin
-local function pane_config(c, p)
-  local d = p.data
-  local opts = p.state == 'loaded' and p.opts_used or d.opts
-  if type(d.config) == 'function' then
-    kv(c, 'config', { { canvas.value(d.config) } })
-  elseif p.main_used then
-    kv(c, 'config', { { ("require('%s').setup(opts)"):format(p.main_used) } })
-  elseif d.config == true or d.opts ~= nil then
-    kv(c, 'config', { { ("require('%s').setup(opts)"):format(d.main or '…'), 'CinchMuted' } })
-  end
-  if type(opts) == 'function' then
-    kv(c, 'opts', { { canvas.value(opts), 'CinchMuted' }, { '  runs when it loads', 'CinchMuted' } })
-  elseif type(opts) == 'table' and next(opts) == nil then
-    kv(c, 'opts', { { '{}', 'CinchMuted' } })
-  elseif type(opts) == 'table' then
-    local flat = canvas.flatten(opts)
-    local kw = 0
-    for _, pair in ipairs(flat) do
-      kw = math.max(kw, cells(pair[1]))
-    end
-    -- Keys keep their width; values give way first.
-    kw = math.min(kw, c.width - key_w - 14)
-    for i, pair in ipairs(flat) do
-      kv(c, i == 1 and 'opts' or '', { { fit(pair[1], kw) .. ' = ', 'CinchKey' }, { pair[2] } })
-    end
-  end
-  for _, hook in ipairs({ 'init', 'build', 'after' }) do
-    if d[hook] ~= nil then
-      kv(c, hook, { { type(d[hook]) == 'string' and d[hook] or canvas.value(d[hook]), 'CinchMuted' } })
-    end
+local function pane_output(c, p)
+  local log = p.build_log or {}
+  local first = math.max(1, #log - 11)
+  for i = first, #log do
+    kv(c, i == first and 'Output' or '', { { log[i], 'CinchMuted' } })
   end
 end
 
---- The detail pane for one plugin, `width` cells wide.
+--- The detail pane for one plugin, `width` cells wide: its name on top, then Status,
+--- Load, Source, Path, Version, Revision, Update, Branches, Tags and Config, what else
+--- it has, and Spec last.
 ---@param name? string
 ---@param width integer
 ---@param ctx cinch.ui.Ctx
@@ -199,77 +297,37 @@ function M.pane(name, width, ctx)
       return o.name == name
     end)
   if orphan then
-    c:add({ { ' ' .. fit(orphan.name, c.width - 20), 'CinchTitle' }, { ' not in specs ', 'CinchWarn' } })
-    c:add({ { ' ' .. ('─'):rep(c.width - 2), 'CinchRule' } })
-    kv(c, 'dir', { { vim.fn.fnamemodify(orphan.path, ':~'), 'CinchLink' } })
-    kv(c, 'url', { { orphan.src, 'CinchLink' } })
+    pane_title(c, orphan.name)
+    kv(c, 'Status', { { 'not in specs', 'CinchWarn' } })
+    kv_url(c, orphan.src)
+    kv_path(c, 'Path', vim.fn.fnamemodify(orphan.path, ':~'))
     if orphan.rev then
-      kv(c, 'commit', { { orphan.rev:sub(1, 7), 'CinchCommit' } })
+      kv(c, 'Revision', { { orphan.rev:sub(1, 7), 'CinchCommit' } })
     end
-    kv(c, 'delete', { { 'd deletes it from disk; no spec will install it again', 'CinchMuted' } })
+    kv(c, 'Delete', { { 'd deletes it from disk; no spec will install it again', 'CinchMuted' } })
     return c
   elseif not p then
     c:add({ { ' move to a plugin to see it here', 'CinchMuted' } })
     return c
   end
-  pane_header(c, p)
   local sec = section_of(p)
-  if sec == 'failed' then
-    -- Wrapped, not cut: an error is the one thing to read in full.
-    local n = 0
-    for _, line in ipairs(vim.split(p.err or '', '\n', { trimempty = true })) do
-      for _, part in ipairs(canvas.wrap(line, c.width - key_w - 2)) do
-        n = n + 1
-        kv(c, n == 1 and 'error' or '', { { part, 'CinchFailed' } })
-      end
-    end
-    if (p.err or ''):find('set `main`') then
-      kv(c, 'fix', { { "set main = '<module>' in the spec" } })
-    end
-    kv(c, 'failed in', { { p.failed_in or '?' } })
-  elseif sec == 'loaded' then
-    local stats = feature('stats')
-    local at = stats and stats.plugins[p.name] and stats.plugins[p.name].at
-    kv(c, 'load', load_line(p))
-    kv(c, 'loaded', {
-      { ('%s%s'):format(p.order and ('#' .. p.order) or '', at and (' at ' .. canvas.ms(at)) or ''), 'CinchMuted' },
-    })
-  elseif sec == 'working' then
-    kv(c, 'now', { { (p.activity or 'loading') .. '…', 'CinchActive' } })
-    if p.state == 'pending' then
-      kv(c, 'then', { { 'loads when this is done', 'CinchMuted' } })
-    end
-    if p.activity == 'building' then
-      pane_output(c, p)
-    end
-  elseif sec == 'disabled' then
-    local why = rows.off_reason(p)
-    kv(c, 'off', why and { { why } } or join(rows.load_items(p, rows.dependents()[p.name] or {})))
-  else
-    kv(c, 'load', load_line(p))
-  end
-  if p.deleted then
-    kv(c, 'disk', { { 'deleted; installs again on the next start', 'CinchWarn' } })
-  end
-  -- What extensions add, such as the group it is in.
+  pane_title(c, p.name)
+  pane_status(c, p, sec)
+  pane_load(c, p, sec)
+  pane_where(c, p)
+  pane_config(c, p)
+  pane_deps(c, p)
+  pane_output(c, p)
+  -- What extensions add.
   local ui = feature('ui')
   for _, fn in ipairs(ui and ui.ext.pane_lines or {}) do
     pcall(fn, p, function(key, chunks)
       kv(c, key, chunks)
     end)
   end
-  if sec ~= 'disabled' then
-    pane_where(c, p)
-    pane_updates(c, p)
-    pane_deps(c, p)
-    pane_config(c, p)
-    if p.activity ~= 'building' then
-      pane_output(c, p)
-    end
-  end
   if p.origin and p.origin.file then
     local line = ctx.spec_lines[p.name]
-    kv(c, 'spec', { { canvas.short_path(p.origin.file) .. (line and (':' .. line) or '') } })
+    kv_path(c, 'Spec', canvas.short_path(p.origin.file), line and (':' .. line) or nil)
   end
   return c
 end

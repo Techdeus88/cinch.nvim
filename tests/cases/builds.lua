@@ -164,7 +164,7 @@ H.after_startup(function()
   H.eq(settled:find('^ %S') ~= nil, true, 'done, it is back in the list without the indent')
   H.eq(delta.build_log, { 'step one', '50%', '100%' }, 'a carriage return ends a line too')
   local pane = table.concat(plugins.pane('delta.nvim', 80, ctx).lines, '\n')
-  H.eq(pane:find('output +step one\n +50%%\n +100%%') ~= nil, true, 'the pane keeps the last build output')
+  H.eq(pane:find('Output +step one\n +50%%\n +100%%') ~= nil, true, 'the pane keeps the last build output')
   local waited = vim.tbl_filter(function(l)
     return l.msg == 'manual: delta.nvim waits for its build'
   end, require('cinch.features.messages').log)

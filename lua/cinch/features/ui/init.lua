@@ -764,6 +764,9 @@ function M.open(view)
   local buf = api.nvim_win_get_buf(ui.list)
   vim.bo[buf].filetype = 'cinch'
   vim.wo[ui.list].cursorline = true
+  -- Your 'cursorlineopt' may be `number`, which shows nothing here with no numbers.
+  vim.wo[ui.list].cursorlineopt = 'line'
+  vim.wo[ui.list].winhighlight = 'Normal:NormalFloat,CursorLine:CinchCursorLine'
   -- A plugin that opens a buffer "in the current window" must not take over ours.
   for _, win in ipairs({ ui.header, ui.footer, ui.pane, ui.list, ui.backdrop }) do
     vim.wo[win].winfixbuf = true

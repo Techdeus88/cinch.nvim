@@ -613,12 +613,17 @@ line a build is printing, how its last build went (`built in 1.2s` for
 a moment, or `build failed: exit 3` until it builds again), why it is off.
 
 `<CR>` on a row opens the details pane on the right; it follows the cursor
-until `<CR>` again or `<Esc>` hides it. It shows that plugin in full: how
-and when it loaded, its folder and url, the branch it follows or the version
-you pinned, the commit on disk, its readme, pending commits, its dependencies
-and what needs it, the config and opts it received, the last lines of its
-build output, live while it builds, and where its spec is. `gx` opens the
-url. In a window narrower than 130 columns, where the list could not fit
+until `<CR>` again or `<Esc>` hides it. It shows the plugin's name alone on
+top, then one field per line: Status (its light, state and load time, and
+the error when it failed), Load (how it loads, and once loaded, its place in
+the load order), Source (its url, underlined), Path (its folder, the name
+bold), Version (when you pinned one), Revision (the commit on disk), Update
+(the pending commits, or `up to date`), Branches (the one it follows and how
+many more, like `main, +3`), Tags (the newest and how many more), Config and
+Opts, then Init, Build and After when it has them, Deps and Needed by, the
+last lines of its build Output, live while it builds, and Spec last, styled
+like Path. A line with nothing to show is left out: Branches, Tags and Update
+come from the last update check. `gx` opens the url. In a window narrower than 130 columns, where the list could not fit
 a whole row beside the pane, the pane sits under the list instead.
 
 The window's colors come from your colorscheme: the diagnostic colors where

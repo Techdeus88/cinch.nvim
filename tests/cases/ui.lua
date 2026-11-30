@@ -284,8 +284,8 @@ H.after_startup(function()
   )
   H.eq(groups(gamma_at).CinchDepName, true, 'its name in the dependency style')
   go(w.list, ' gamma ')
-  H.eq(line_of(w.pane, '^ load +' .. icons.dep .. ' before dependents$') ~= nil, true, 'its pane: it loads before them')
-  H.eq(line_of(w.pane, '^ needed by +delta%.nvim') ~= nil, true, 'and which they are')
+  H.eq(line_of(w.pane, '^ Load +' .. icons.dep .. ' before dependents$') ~= nil, true, 'its pane: it loads before them')
+  H.eq(line_of(w.pane, '^ Needed by +delta%.nvim') ~= nil, true, 'and which they are')
   H.eq(table.concat(lines(w.list), '\n'):find('by later', 1, true), nil, 'no "by later"')
 
   -- Working plugins sit on top, and the cursor moves freely while their spinner turns.
@@ -341,13 +341,81 @@ H.after_startup(function()
   H.eq(top(), 1, 'another plugin starts at its top')
   go(w.list, ' alpha%.nvim ')
   local pane = whole_pane()
-  H.eq(pane:find('dir +[^\n]*/pack/core/opt/alpha%.nvim\n') ~= nil, true, 'its folder')
-  H.eq(pane:find('url +file://[^\n]*alpha%.nvim\n') ~= nil, true, 'its url')
-  H.eq(line_of(w.pane, '^ commit +' .. H.plugin('alpha.nvim').rev:sub(1, 7)) ~= nil, true, 'the commit on disk')
-  H.eq(line_of(w.pane, '^ readme +README%.md') ~= nil, true, 'its readme')
+  H.eq(pane:find('Path +[^\n]*/pack/core/opt/alpha%.nvim\n') ~= nil, true, 'its folder')
+  H.eq(pane:find('Source +file://[^\n]*alpha%.nvim\n') ~= nil, true, 'its url')
+  -- The name alone on top, then its fields in one order, Spec last.
+  local shown = lines(w.pane)
+  H.eq(vim.trim(shown[1]), 'alpha.nvim', 'the name alone on the top line: its status moved down')
+  local order = { 'Status', 'Load', 'Source', 'Path', 'Version', 'Revision', 'Update', 'Branches', 'Tags', 'Config' }
+  local keys = {}
+  for _, line in ipairs(shown) do
+    local key = line:match('^ (%u%a*)  ')
+    if key and vim.list_contains(order, key) or key == 'Spec' then
+      keys[#keys + 1] = key
+    end
+  end
+  H.eq(
+    { keys[1], keys[2], keys[3], keys[#keys] },
+    { 'Status', 'Load', 'Source', 'Spec' },
+    'Status, Load, Source first, Spec last: ' .. table.concat(keys, ' ')
+  )
+  local prev = 0
+  for _, key in ipairs(keys) do
+    local i = key == 'Spec' and #order + 1 or vim.fn.index(order, key) + 1
+    H.eq(i > prev, true, 'in order: ' .. table.concat(keys, ' '))
+    prev = i
+  end
+  H.eq(
+    line_of(w.pane, '^ Status +%S+ loaded · [%d.]+m?s$') ~= nil,
+    true,
+    'its light, state and load time under Status'
+  )
+  H.eq(line_of(w.pane, '^ Readme'), nil, 'no readme')
+  -- The folder and the url each look their own way: the text in each group, in order.
+  ---@param width integer
+  ---@return table<string, string>
+  local function parts(width)
+    local c = require('cinch.features.ui.plugins').pane('alpha.nvim', width, { folded = {}, tick = 0, spec_lines = {} })
+    -- The key each line is under; a wrapped line is under the one before it.
+    local key_of, key = {}, nil
+    for l, line in ipairs(c.lines) do
+      key = line:match('^ (%u[%a ]-)  ') or key
+      key_of[l] = key
+    end
+    local out = {}
+    for _, h in ipairs(c.hls) do
+      local k = key_of[h[1] + 1]
+      if (k == 'Path' or k == 'Source') and h[4]:find('^Cinch[DU][ir][rl]') then
+        out[h[4]] = (out[h[4]] or '') .. c.lines[h[1] + 1]:sub(h[2] + 1, h[3])
+      end
+    end
+    return out
+  end
+  local dir = vim.fn.fnamemodify(H.plugin('alpha.nvim').path, ':~')
+  local wide = parts(200)
+  H.eq(
+    { wide.CinchDir .. wide.CinchDirName, wide.CinchDirName, wide.CinchUrl },
+    { dir, 'alpha.nvim', 'file:///' },
+    "the folder's name apart from its parents, the url's host from its path"
+  )
+  H.eq(wide.CinchUrl .. wide.CinchUrlPath, H.plugin('alpha.nvim').src, 'the whole url')
+  H.eq(parts(30), wide, 'a narrow pane cuts them to more lines, each part keeping its look')
+  local full = require('cinch.features.ui.plugins').pane('alpha.nvim', 200, { folded = {}, tick = 0, spec_lines = {} })
+  local spec = vim.iter(full.hls):find(function(h)
+    return h[4] == 'CinchDirName' and full.lines[h[1] + 1]:find('^ Spec ') ~= nil
+  end)
+  H.eq(spec ~= nil, true, 'Spec looks like Path: its file bold after its folders')
+  local dir_hl, url_hl = api.nvim_get_hl(0, { name = 'CinchDirName' }), api.nvim_get_hl(0, { name = 'CinchUrlPath' })
+  H.eq(
+    { dir_hl.bold, dir_hl.underline, url_hl.underline, dir_hl.fg ~= url_hl.fg },
+    { true, nil, true, true },
+    'the name bold, the url underlined, in another hue'
+  )
+  H.eq(line_of(w.pane, '^ Revision +' .. H.plugin('alpha.nvim').rev:sub(1, 7)) ~= nil, true, 'the commit on disk')
   H.wait(function()
-    return line_of(w.pane, '^ branch +main') ~= nil
+    return line_of(w.pane, '^ Branches +main$') ~= nil
   end, 'the branch it follows, from what vim.pack.get gave the check')
+  H.eq(line_of(w.pane, '^ Update +up to date$') ~= nil, true, 'and nothing to update')
 
   -- Select two, and l loads both; the selection is done with after.
   ---@return integer rows with the selection shade

@@ -138,11 +138,7 @@ H.after_startup(function()
   )
   H.press('<CR>')
   local pane = api.nvim_buf_get_lines(api.nvim_win_get_buf(require('cinch.features.ui').windows().pane), 0, -1, false)
-  H.eq(
-    table.concat(pane, '\n'):find('installs again on the next start', 1, true) ~= nil,
-    true,
-    'the pane, what comes next'
-  )
+  H.eq(table.concat(pane, '\n'):find('installs again', 1, true), nil, 'the pane has no deleted note: the row says it')
 
   vim.cmd('Cinch clean')
   H.eq(shows(' · Delete delta.nvim Yes (y) or No (n)'), true, ':Cinch clean asks on their rows')

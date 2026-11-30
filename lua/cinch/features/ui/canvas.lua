@@ -29,12 +29,18 @@ M.highlights = {
   CinchIconTrigger = 'DiagnosticWarn',
   CinchDep = 'DiagnosticHint',
   CinchTriggerValue = 'Normal',
-  CinchLink = 'Underlined',
+  -- A folder: its parents, then its own name.
+  CinchDir = 'Directory',
+  CinchDirName = 'Directory',
+  -- A url: its scheme and host, then the path on it.
+  CinchUrl = 'Underlined',
+  CinchUrlPath = 'Underlined',
   CinchCommit = 'Constant',
   -- `all good to go`: its own color, apart from every way a plugin loads.
   CinchUpToDate = 'Identifier',
   CinchBackdrop = 'CinchBackdropDefault',
   CinchMarked = 'Visual',
+  CinchCursorLine = 'CursorLine',
 }
 
 -- Colors and rounded shapes ------------------------------------------------------
@@ -312,8 +318,26 @@ function M.define_colors(rounded)
     -- fg only: the end takes the row's own background, the cursor line's included.
     set(0, group .. 'Cap', { fg = bg })
   end
-  -- A link reads as one: underlined, in the color of a directory name.
-  set(0, 'CinchLink', { fg = color('Directory', 'fg') or color('Underlined', 'fg'), underline = true })
+  -- A folder and a url, each in a hue of its own. The folder's name is bold on its dimmed
+  -- parents; the url is underlined, a link, its host dimmed before the path.
+  local dir, dir_raw = tone({ { 'Directory' }, { 'Function' } })
+  dir = dir or text
+  own('CinchDir', { fg = blend(dir, base, 0.6) })
+  own('CinchDirName', { fg = dir, bold = true })
+  local url = tone(
+    { { '@markup.link.url' }, { 'Underlined' }, { 'Special' }, { 'String' }, { 'Constant' } },
+    { [dir_raw or dir] = true }
+  ) or text
+  own('CinchUrl', { fg = blend(url, base, 0.6), underline = true, sp = url })
+  own('CinchUrlPath', { fg = url, underline = true, sp = url })
+  -- The line under the cursor in the list: your CursorLine's background when it stands
+  -- apart from the window's, else a tint of the title color; bold either way.
+  local cl = color('CursorLine', 'bg')
+  local accent = pick(roles.title) or text
+  if not cl or contrast(cl, base) < 1.25 then
+    cl = blend(accent, base, 0.28)
+  end
+  own('CinchCursorLine', { bg = cl, bold = true })
   -- Every bar, install progress and load times: a thin line in the color of a loaded
   -- plugin, on a faint track of the same color.
   local fill = tone(roles.ok) or 0x9ece6a

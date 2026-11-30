@@ -205,6 +205,6 @@ H.after_startup(function()
   require('cinch.features.updates').check()
   H.wait(function()
     local pane = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(w.pane), 0, -1, false)
-    return table.concat(pane, '\n'):find('\n branch +main') ~= nil
+    return table.concat(pane, '\n'):find('\n Branches +main') ~= nil
   end, 'the branch of a plugin that installed, once a check has read it')
 end)
