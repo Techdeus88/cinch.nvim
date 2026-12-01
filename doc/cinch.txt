@@ -582,12 +582,12 @@ the `?` screen.
 PLUGINS                                                 *cinch-window-plugins*
 
 The Plugins view is the list, and the details pane beside it once you ask.
-The list starts with its
-filters, each with its mark and how many plugins it shows:
-`All (64)  ● Loaded (18)  ○ Waiting (39)  ✕ Disabled (7)`, and
-`✗ Failed (1)` while something has failed. `1` to `5` pick one, and the list
-shows only those plugins; plugins on disk that no spec names show only under
-All. In a narrow list the filters drop their names. A rule parts them from
+The list starts with the one filter on show, with its mark and how many
+plugins it shows, like `All (64)`. `l` goes to the next filter and `h` to the
+one before, round in this order: All, Loaded, Waiting, Disabled, then by how
+a plugin loads, Now, Later and Trigger, and Failed while something has
+failed. The list shows only those plugins; plugins on disk that no spec names
+show only under All. A rule parts it from
 the rest, as in the pane. Then comes "Updates (n)", which only appears when
 there are updates: each plugin with its name and how many commits it is
 behind, like `2 commits`, and `u` applies the one under the cursor. A plugin
@@ -660,7 +660,7 @@ a light (waiting to fire, fired, or never fired because its plugins loaded
 another way), the trigger, a dot per plugin behind it, and what happened.
 `<CR>` on a row opens the pane, which follows the cursor: when that trigger fires in plain words, the `:help`
 topic for it, its plugins with their load times and whatever else would load
-them, and for `now` what it cost your startup. `l` loads every plugin still
+them, and for `now` what it cost your startup. `L` loads every plugin still
 waiting on the trigger under the cursor.
 
 STATS                                                     *cinch-window-stats*
@@ -712,12 +712,12 @@ KEYS                                                              *cinch-keys*
                     on its first row; `?` and back keep your place.
   `<CR>`              Toggle details on a row; on a section title, or a
                     Profile entry, fold or open it.
-  `1` - `5`           Show all plugins, or only the loaded, waiting,
-                    disabled or failed ones. `5` works while something
-                    has failed.
+  `h`, `l`            The filter before or after the one on show: All,
+                    Loaded, Waiting, Disabled, Now, Later, Trigger, and
+                    Failed while something has failed.
   `/`                 Filter plugins by name, Profile entries by name or
                     path, or the log by text. An empty filter clears it.
-  `l`                 Load the plugin under the cursor.
+  `L`                 Load the plugin under the cursor.
   `i`                 Install it, or the ones selected, when not on disk.
   `b`                 Run its build.
   `u`                 Apply its pending update, once you confirm.
@@ -730,7 +730,7 @@ KEYS                                                              *cinch-keys*
   `y`, `n`            Answer a row that asks. `q` and `<Esc>` are a no, and
                     other keys wait.
   `<S-CR>`, `<Space>`   Select the plugin under the cursor, shading its row;
-                    `l`, `b`, `u`, `c` and `d` then act on every selected
+                    `L`, `b`, `u`, `c` and `d` then act on every selected
                     plugin, and `<Esc>` lets go of them.
   `<C-d>`, `<C-u>`      Scroll the details pane; the mouse wheel scrolls it
                     too.

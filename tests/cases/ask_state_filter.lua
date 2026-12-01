@@ -32,7 +32,7 @@ H.after_startup(function()
   end
   require('cinch').opts.confirm = true
   vim.cmd('Cinch')
-  H.press('2')
+  H.press('l')
   vim.cmd('Cinch clean')
   H.eq(shows(' · Delete delta.nvim Yes (y) or No (n)'), true, 'the row asks under a state filter')
   H.press('n')

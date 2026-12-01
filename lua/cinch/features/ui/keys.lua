@@ -461,7 +461,7 @@ function M.make(w)
       end,
       'sync: install what is missing, offer to delete what no spec names, check for updates',
     },
-    { { '<S-CR>', '<Space>' }, toggle, 'select the plugin under the cursor for l b u c d, or let it go' },
+    { { '<S-CR>', '<Space>' }, toggle, 'select the plugin under the cursor for L b u c d, or let it go' },
     {
       { '<C-d>' },
       function()

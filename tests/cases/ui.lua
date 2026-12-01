@@ -194,17 +194,7 @@ H.after_startup(function()
     return lines(w.list)[1]
   end
   local n_all = #require('cinch.state').list
-  local compact = (' %d   ● %d   ○ %d   ✕ %d $'):format(n_all, by.loaded, by.waiting, by.disabled)
-  H.eq(sub():find(compact) ~= nil, true, 'each filter with its count, without labels in a narrow list: ' .. sub())
-  local wide_sub = require('cinch.features.ui.plugins').list(148, { folded = {}, tick = 0 }).lines[1]
-  local labeled = (' All (%d)   ● Loaded (%d)   ○ Waiting (%d)   ✕ Disabled (%d) '):format(
-    n_all,
-    by.loaded,
-    by.waiting,
-    by.disabled
-  )
-  H.eq(vim.endswith(wide_sub, labeled), true, 'with labels when they fit: ' .. wide_sub)
-  H.eq(sub():find('Failed', 1, true), nil, 'Failed only while something has failed')
+  H.eq(sub(), ('  \u{f03a} All (%d) '):format(n_all), 'one filter on show, All first: ' .. sub())
   H.eq(lines(w.list)[2]:gsub('─', ''), ' ', 'then a rule')
   ---@return boolean whether every plugin row shows `mark`, and there is one
   local function only(mark)
@@ -224,28 +214,38 @@ H.after_startup(function()
     return n > 0
   end
   go(w.list, ' floaty ')
-  H.press('2')
-  H.eq(only('●'), true, '2 shows only the loaded plugins')
+  H.press('l')
+  H.eq({ sub(), only('●') }, { ('  ● Loaded (%d) '):format(by.loaded), true }, 'l: the next filter, Loaded')
   local under = vim.api.nvim_get_current_line():match('^ ● (%S+)')
   H.eq(
     lines(w.pane)[1]:match('^ (%S+)'),
     under,
     'the plugin it hid leaves the pane: the pane shows the one under the cursor'
   )
-  H.press('3')
-  H.eq(only('○'), true, '3 only those waiting')
-  H.press('5')
-  H.eq(only('○'), true, '5 does nothing while nothing has failed')
-  H.press('1')
-  H.eq(only('●'), false, '1 shows them all again')
+  H.press('l')
+  H.eq({ sub(), only('○') }, { ('  ○ Waiting (%d) '):format(by.waiting), true }, 'then Waiting')
+  H.press('l')
+  H.eq(sub():find('Disabled (' .. by.disabled .. ')', 1, true) ~= nil, true, 'then Disabled')
+  local when = {}
+  for _, p in ipairs(require('cinch.state').list) do
+    when[p.when] = (when[p.when] or 0) + 1
+  end
+  for _, k in ipairs({ { 'now', 'Now' }, { 'later', 'Later' }, { 'trigger', 'Trigger' } }) do
+    H.press('l')
+    H.eq(sub():find(('%s (%d)'):format(k[2], when[k[1]] or 0), 1, true) ~= nil, true, 'then ' .. k[2] .. ': ' .. sub())
+  end
+  H.press('l')
+  H.eq(sub():find('All', 1, true) ~= nil, true, 'and round to All; Failed only while something has failed')
+  H.press('h')
+  H.eq(sub():find('Trigger', 1, true) ~= nil, true, 'h goes back')
+  H.press('l')
   local one = require('cinch.state').list[1]
   local was = one.state
   one.state = 'failed'
-  H.press('5')
-  H.eq(sub():find(' ✗ 1 $') ~= nil, true, 'a failed plugin gets its own filter: ' .. sub())
-  H.eq(only('✗'), true, 'and 5 shows it')
+  H.press('h')
+  H.eq({ sub():find('Failed (1)', 1, true) ~= nil, only('✗') }, { true, true }, 'a failed plugin gets its own filter')
   one.state = was
-  H.press('1')
+  H.press('l')
 
   -- A row: the status light, the name, its load time and bar, then how it loads,
   -- each kind on a chip of its own color.
@@ -436,7 +436,7 @@ H.after_startup(function()
   end, 'the branch it follows, from what vim.pack.get gave the check')
   H.eq(line_of(w.pane, '^ Update +up to date$') ~= nil, true, 'and nothing to update')
 
-  -- Select two, and l loads both; the selection is done with after.
+  -- Select two, and L loads both; the selection is done with after.
   ---@return integer rows with the selection shade
   local function shaded()
     local marks = api.nvim_buf_get_extmarks(api.nvim_win_get_buf(w.list), -1, 0, -1, { details = true })
@@ -450,8 +450,8 @@ H.after_startup(function()
   go(w.list, ' delta%.nvim ')
   H.press('<S-CR>')
   H.eq(shaded(), 2, 'and the next')
-  H.press('l')
-  H.eq(H.plugin('delta.nvim').state, 'loaded', 'l loads every selected plugin')
+  H.press('L')
+  H.eq(H.plugin('delta.nvim').state, 'loaded', 'L loads every selected plugin')
   H.eq(shaded(), 0, 'and lets go of them')
 
   go(w.list, ' floaty ')
@@ -460,8 +460,8 @@ H.after_startup(function()
   H.eq(H.footer():find('already', 1, true), nil, 'not in the footer')
   H.eq(groups(assert(line_of(w.list, ' floaty '))).CinchUpToDate, true, 'in a color of its own')
   go(w.list, ' alpha%.nvim ')
-  H.press('l')
-  H.eq(line_of(w.list, ' alpha%.nvim .*already loaded') ~= nil, true, 'l on a loaded plugin says so on the row')
+  H.press('L')
+  H.eq(line_of(w.list, ' alpha%.nvim .*already loaded') ~= nil, true, 'L on a loaded plugin says so on the row')
   H.press('i')
   H.eq(line_of(w.list, ' alpha%.nvim .*already installed') ~= nil, true, 'i on one on disk says so too')
   H.eq(H.footer():find('already', 1, true), nil, 'neither in the footer')
@@ -525,8 +525,8 @@ H.after_startup(function()
   H.eq(line_of(w.list, ' alpha%.nvim ') == nil and line_of(w.list, ' delta%.nvim ') ~= nil, true, '/ filters by name')
   H.eq(footer():find('filter:', 1, true), nil, 'and the prompt leaves the footer')
   go(w.list, ' delta%.nvim ')
-  H.press('l')
-  H.eq(H.plugin('delta.nvim').state, 'loaded', 'l loads the plugin under the cursor')
+  H.press('L')
+  H.eq(H.plugin('delta.nvim').state, 'loaded', 'L loads the plugin under the cursor')
   H.press('/<C-u><CR>')
   H.eq(line_of(w.list, ' alpha%.nvim ') ~= nil, true, 'an empty filter clears it')
   H.press('/zzz<Esc>')
@@ -535,12 +535,12 @@ H.after_startup(function()
   -- Plugins that grab the current window as they load must not close or take over cinch.
   local editor = vim.fn.win_getid(1)
   go(w.list, ' dashy ')
-  H.press('l')
+  H.press('L')
   H.eq(ui.is_open(), true, 'a plugin opening a buffer as it loads leaves the window open')
   H.eq(vim.b[api.nvim_win_get_buf(editor)].dashy, true, 'its buffer opened in your editor window')
   H.eq(vim.bo[api.nvim_win_get_buf(w.list)].filetype, 'cinch', 'not in cinch')
   go(w.list, ' floaty ')
-  H.press('l')
+  H.press('L')
   H.eq(ui.is_open(), true, 'a plugin opening a focused float leaves the window open')
   api.nvim_win_close(vim.g.floaty_win, true)
   api.nvim_set_current_win(w.list)
