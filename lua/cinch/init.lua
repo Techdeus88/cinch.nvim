@@ -581,6 +581,11 @@ function M.setup(opts)
     return events.report('setup() already ran; use add() for more plugins', levels.WARN)
   end
   M.opts = vim.tbl_extend('force', defaults, type(opts) == 'table' and opts or {})
+  -- `Cinch`, the API anywhere, `:lua Cinch.stats()` say; a global someone else set stays
+  -- theirs. Before any spec: a plugin's config may use it.
+  if _G.Cinch == nil then
+    _G.Cinch = M
+  end
   local wrong = validate(M.opts)
   local named, why = usercmd.check(M.opts.cmd_prefix)
   if not named then

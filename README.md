@@ -401,6 +401,8 @@ A trigger that loads a plugin in the middle of an event, as this one does in `Ls
 
 ## Lua API
 
+`setup()` also sets the global `Cinch` to this API, before it reads any spec, so `:lua Cinch.stats()` works anywhere and a plugin's `config` can use it. A `Cinch` global something else set first is left alone, and `:Cinch` still opens the window: commands and Lua globals don't share names.
+
 ```lua
 local cinch = require('cinch')
 cinch.setup(opts)
