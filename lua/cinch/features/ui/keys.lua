@@ -261,23 +261,24 @@ function M.make(w)
     end
   end
 
-  --- Show the filter at `i` above the Plugins list: 1 All, 2 Loaded, 3 Waiting,
-  --- 4 Disabled, 5 Failed while that one is on show.
-  ---@param i integer
-  local function show(i)
+  --- Show the filter before or after the one on show above the Plugins list, round
+  --- from the last to the first.
+  ---@param dir 1|-1
+  local function show(dir)
     return function()
       if ui.view ~= 'plugins' then
         return
       end
-      local rows = require('cinch.features.ui.rows')
-      local key = rows.filters[i].key
-      local on_show = vim.iter(rows.filter_counts(ui.ctx.show)):any(function(f)
-        return f.key == key
-      end)
-      if on_show then
-        ui.ctx.show = key ~= 'all' and key or nil
-        w.render()
+      local list = require('cinch.features.ui.rows').filter_counts(ui.ctx.show)
+      local at = 1
+      for i, f in ipairs(list) do
+        if f.key == (ui.ctx.show or 'all') then
+          at = i
+        end
       end
+      local key = list[(at - 1 + dir) % #list + 1].key
+      ui.ctx.show = key ~= 'all' and key or nil
+      w.render()
     end
   end
 
@@ -332,13 +333,10 @@ function M.make(w)
       'toggle details',
     },
     { { '/' }, filter, 'filter by name, or the log by text; empty clears it' },
-    { { '1' }, show(1), 'show all plugins' },
-    { { '2' }, show(2), 'show only the loaded plugins' },
-    { { '3' }, show(3), 'show only the plugins waiting to load' },
-    { { '4' }, show(4), 'show only the disabled plugins' },
-    { { '5' }, show(5), 'show only the failed plugins, while any have failed' },
+    { { 'h' }, show(-1), 'the filter before: All, Loaded, Waiting, Disabled, Now, Later, Trigger' },
+    { { 'l' }, show(1), 'the filter after' },
     {
-      { 'l' },
+      { 'L' },
       function()
         if ui.view == 'triggers' then
           -- Every plugin still waiting on the trigger under the cursor.
@@ -359,7 +357,7 @@ function M.make(w)
               ready[#ready + 1] = name
             else
               -- `already loaded`, `already disabled`, `already failed`: nothing for l to do.
-              w.note(name, { text = 'already ' .. p.state, hl = 'CinchUpToDate' })
+              w.note(name, { text = 'already ' .. require('cinch.features.ui.rows').state_of(p), hl = 'CinchUpToDate' })
             end
           end
           require('cinch').load(ready)

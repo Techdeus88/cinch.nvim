@@ -116,7 +116,7 @@ end
 ---@param sec string
 local function pane_status(c, p, sec)
   local ic, ic_hl = mark(p, 0)
-  local status = ic .. ' ' .. (sec == 'working' and (p.activity or 'loading') or p.state)
+  local status = ic .. ' ' .. (sec == 'working' and (p.activity or 'loading') or rows.state_of(p))
   local ms = load_ms(p)
   if ms then
     status = status .. ' · ' .. canvas.ms(ms)

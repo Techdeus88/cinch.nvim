@@ -56,33 +56,53 @@ function M.state_of(p)
   return (p.state == 'pending' or p.state == 'registered') and 'waiting' or p.state
 end
 
---- The filters above the list, in order: the state each shows, its label, mark and
---- color. `all` shows every plugin; `failed` only shows while something has failed.
+--- The filters above the list, one on show at a time, h and l going through them in
+--- this order: by state, then by how a plugin loads. `all` shows every plugin; `failed`
+--- is there only while something has failed.
 M.filters = {
   { key = 'all', label = 'All', mark = '\u{f03a}', hl = 'CinchName' },
   { key = 'loaded', label = 'Loaded', mark = marks.loaded, hl = 'CinchLoaded' },
   { key = 'waiting', label = 'Waiting', mark = marks.waiting, hl = 'CinchWaiting' },
   { key = 'disabled', label = 'Disabled', mark = marks.disabled, hl = 'CinchMuted' },
+  { key = 'now', label = 'Now', when = true, hl = 'CinchIconNow' },
+  { key = 'later', label = 'Later', when = true, hl = 'CinchIconLater' },
+  { key = 'trigger', label = 'Trigger', when = true, hl = 'CinchIconTrigger' },
   { key = 'failed', label = 'Failed', mark = marks.failed, hl = 'CinchFailed' },
 }
+
+--- Whether the filter `key` shows `p`: its state, or how it loads.
+---@param p cinch.Plugin
+---@param key? string nil or `all`: every plugin
+---@return boolean
+function M.shows(p, key)
+  if not key or key == 'all' then
+    return true
+  elseif key == 'now' or key == 'later' or key == 'trigger' then
+    return p.when == key
+  end
+  return M.state_of(p) == key
+end
 
 --- The filters on show, each with how many plugins it shows.
 ---@param show? string the one chosen, kept even when it shows none
 ---@param skip? table<string, true> plugins not counted: those still installing
 ---@return { key: string, label: string, mark: string, hl: string, n: integer }[]
 function M.filter_counts(show, skip)
-  local n = { all = 0 }
+  local n = {}
   for _, p in ipairs(state.list) do
     if not (skip and skip[p.name]) then
-      local k = M.state_of(p)
-      n.all = n.all + 1
-      n[k] = (n[k] or 0) + 1
+      for _, f in ipairs(M.filters) do
+        if M.shows(p, f.key) then
+          n[f.key] = (n[f.key] or 0) + 1
+        end
+      end
     end
   end
   local out = {}
   for _, f in ipairs(M.filters) do
     if f.key ~= 'failed' or (n.failed or 0) > 0 or show == 'failed' then
-      out[#out + 1] = vim.tbl_extend('force', f, { n = n[f.key] or 0 })
+      local mark = f.mark or M.glyph(f.key)
+      out[#out + 1] = vim.tbl_extend('force', f, { n = n[f.key] or 0, mark = mark })
     end
   end
   return out

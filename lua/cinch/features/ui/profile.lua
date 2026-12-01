@@ -259,15 +259,20 @@ function M.list(width, ctx)
   local tree = stats.profile()
   local by_time = ctx.profile_sort == 'time'
   local min = ctx.profile_min or 0
-  local notes = { by_time and 'by time' or 'order' }
+  -- How the tree is sorted, Order or By Time, is the first section's title, a line the
+  -- cursor stops on; what else shapes it follows as a note. The view's name is already
+  -- in the header.
+  local notes = {}
   if stats.opts.profile == 'functions' then
     notes[#notes + 1] = 'functions on'
   end
   if min > 0 then
     notes[#notes + 1] = 'over ' .. canvas.ms(min)
   end
-  -- How the tree is shown; the view's name is already in the header.
-  c:add({ { ' ' .. canvas.title(table.concat(notes, ' · ')), 'CinchMuted' } })
+  c:add({
+    { ' ' .. canvas.title(by_time and 'by time' or 'order'), 'CinchSection' },
+    { #notes > 0 and (' · ' .. canvas.title(table.concat(notes, ' · '))) or '', 'CinchMuted' },
+  }, { stop = true })
   if ctx.filter then
     c:add({ { ' / ' .. ctx.filter, 'CinchKey' } })
   end

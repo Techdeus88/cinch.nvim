@@ -76,15 +76,27 @@ H.after_startup(function()
   H.press('jjjjj')
   H.eq(top() > 1, true, 'j scrolls Stats, which has nothing to stop on')
   H.press('<Tab>')
+  H.eq({ cur(), top(), lines()[1] }, { 1, 1, ' Order' }, 'Profile from its top, on its first header: Order')
+  local order_hl = vim
+    .iter(api.nvim_buf_get_extmarks(api.nvim_win_get_buf(w.list), -1, { 0, 0 }, { 0, -1 }, {
+      details = true,
+    }))
+    :find(function(m)
+      return m[4].hl_group == 'CinchSection'
+    end)
+  H.eq(order_hl and order_hl[4].hl_group, 'CinchSection', 'in the section color, as every header')
+  H.press('j')
   local profile_first = cur()
-  H.eq({ top(), profile_first > 1 }, { 1, true }, 'Profile from its top, on its first entry')
   H.eq(
     lines()[profile_first]:find('^   %u%a+ +[%d.]+m?s') ~= nil,
     true,
-    'the moments of startup are entries: ' .. lines()[profile_first]
+    'j goes on to the moments of startup, entries too: ' .. lines()[profile_first]
   )
   H.press('j')
   H.eq(cur(), profile_first + 1, 'j goes to the next moment, not past it')
+  H.press('kk')
+  H.eq(cur(), 1, 'and k back up to Order')
+  H.press('j')
 
   -- ? and back: where the view was.
   H.press('jjj')

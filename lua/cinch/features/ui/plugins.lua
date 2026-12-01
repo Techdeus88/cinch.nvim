@@ -50,7 +50,7 @@ local add_row, load_ms, pending, dependents = rows.add_row, rows.load_ms, rows.p
 ---@param ctx cinch.ui.Ctx
 ---@return boolean
 local function shows_state(p, ctx)
-  return not ctx.show or rows.state_of(p) == ctx.show
+  return rows.shows(p, ctx.show)
 end
 
 --- Split the list another way: `working` keeps its section and title, and the rest go
@@ -105,37 +105,19 @@ local function visible(ctx)
   end, state.list)
 end
 
---- The filters, `● Loaded (18)`, the chosen one on the tab color; with labels when they
---- fit, else `● 18`. Then a rule under them, as the pane has under its title.
+--- The one filter on show, `● Loaded (18)`, on the tab color; h and l go to the one
+--- before or after it. Then a rule under it, as the pane has under its title.
 ---@param c cinch.ui.Canvas
 ---@param ctx cinch.ui.Ctx
 ---@param skip? table<string, true> plugins still installing: not counted until they land
 local function subheader(c, ctx, skip)
   local chosen = ctx.show or 'all'
-  local line
-  for _, labels in ipairs({ true, false }) do
-    line = { { ' ' } }
-    for i, f in ipairs(rows.filter_counts(ctx.show, skip)) do
-      local text = labels and ('%s (%d) '):format(f.label, f.n) or ('%d '):format(f.n)
-      if i > 1 then
-        line[#line + 1] = { ' ' }
-      end
-      if f.key == chosen then
-        line[#line + 1] = { ' ' .. f.mark .. ' ' .. text, 'CinchTab' }
-      else
-        line[#line + 1] = { ' ' .. f.mark .. ' ', f.hl }
-        line[#line + 1] = { text, 'CinchMuted' }
-      end
-    end
-    local n = 0
-    for _, ch in ipairs(line) do
-      n = n + canvas.cells(ch[1])
-    end
-    if n <= c.width then
-      break
-    end
+  local f = vim.iter(rows.filter_counts(ctx.show, skip)):find(function(f)
+    return f.key == chosen
+  end)
+  if f then
+    c:add(canvas.clip({ { ' ' }, { ' ' .. f.mark .. ' ' .. ('%s (%d) '):format(f.label, f.n), 'CinchTab' } }, c.width))
   end
-  c:add(canvas.clip(line, c.width))
   c:add({ { ' ' .. ('─'):rep(c.width - 2), 'CinchRule' } })
 end
 
