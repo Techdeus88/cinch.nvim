@@ -87,6 +87,7 @@ H.after_startup(function()
   H.eq(order_hl and order_hl[4].hl_group, 'CinchSection', 'in the section color, as every header')
   H.press('j')
   local profile_first = cur()
+  H.eq(profile_first, 2, 'the moments right under Order, no blank row between, as in every section')
   H.eq(
     lines()[profile_first]:find('^   %u%a+ +[%d.]+m?s') ~= nil,
     true,

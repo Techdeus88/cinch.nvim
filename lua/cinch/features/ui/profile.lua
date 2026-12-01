@@ -276,7 +276,7 @@ function M.list(width, ctx)
   if ctx.filter then
     c:add({ { ' / ' .. ctx.filter, 'CinchKey' } })
   end
-  c:blank()
+  -- Order heads the moments of startup, right under it as every section's rows are.
   draw_marks(c, stats.marks)
   draw_loads(c, stats, ctx.filter and ctx.filter:lower(), min)
   if #tree == 0 then
