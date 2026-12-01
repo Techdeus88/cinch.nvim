@@ -706,7 +706,10 @@ KEYS                                                              *cinch-keys*
   `j`, `k`            Move up/down between rows and section titles only,
                     never a blank line, a rule or the filters; in Log
                     between entries, and in Stats they scroll. The details
-                    pane, when open, follows.
+                    pane, when open, follows. On the first row the window
+                    shows everything above it, on the last everything
+                    below. Each view starts at its very top, the cursor
+                    on its first row; `?` and back keep your place.
   `<CR>`              Toggle details on a row; on a section title, or a
                     Profile entry, fold or open it.
   `1` - `5`           Show all plugins, or only the loaded, waiting,

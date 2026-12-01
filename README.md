@@ -240,7 +240,7 @@ The **Plugins** view is the list, and the details pane beside it once you ask. T
 
 | Key | Does |
 | --- | --- |
-| `j`, `k` | Move up/down between rows and section titles only, never a blank line, a rule or the filters; in Log between entries, and in Stats they scroll. The details pane, when open, follows. A click or `gg` on a blank line moves to the row under it |
+| `j`, `k` | Move up/down between rows and section titles only, never a blank line, a rule or the filters; in Log between entries, and in Stats they scroll. The details pane, when open, follows. A click, `gg` or the mouse wheel landing on a blank line moves on to the nearest row, the way it was going. On the first row the window shows everything above it, the filters included, and on the last everything below. Each view starts at its very top, the cursor on its first row; `?` and back keep your place |
 | `<CR>` | Toggle details on a row; on a section title, or a Profile entry, fold or open it |
 | `1` `2` `3` `4` `5` | Show all plugins, or only the loaded, waiting, disabled or failed ones. `5` works while something has failed |
 | `/` | Filter plugins by name, Profile entries by name or path, or the log by text, as you type. The text shows in the footer: `<CR>` keeps it, `<Esc>` gives it up, `<C-u>` empties it, and an empty filter clears it |

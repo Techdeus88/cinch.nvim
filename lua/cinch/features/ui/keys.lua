@@ -16,6 +16,7 @@ local M = {}
 ---@field read_orphans fun()
 ---@field scroll_pane fun(down: boolean)
 ---@field has_pane fun(): boolean the view on show has a details pane
+---@field reveal fun(l: integer) on the first or last stop, scroll to the very top or end
 ---@field find_spec_line fun(p: cinch.Plugin)
 ---@field newest fun() put the cursor on the last line
 ---@field open fun(view?: string)
@@ -207,6 +208,7 @@ function M.make(w)
         l = nxt
       end
       api.nvim_win_set_cursor(ui.list, { l, 0 })
+      w.reveal(l)
     end
   end
 

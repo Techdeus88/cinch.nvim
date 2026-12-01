@@ -157,7 +157,7 @@ local function draw(d, n, depth, parent)
     line[#line + 1] = { '  ' }
     vim.list_extend(line, canvas.pill(n.ms, d.max, d.bar_w))
   end
-  d.c:add(line, has and { section = key } or nil)
+  d.c:add(line, has and { section = key } or { stop = true })
   if has and not folded then
     for _, child in ipairs(sorted(n.children, d.by_time)) do
       draw(d, child, depth + 1, key)
@@ -194,7 +194,7 @@ local function draw_marks(c, m)
       { '   ' .. fit(mark[1], 12), 'CinchMuted' },
       { canvas.ms(mark[2]), 'CinchName' },
       { prev and (' (+' .. canvas.ms(mark[2] - prev) .. ')') or '', 'CinchMuted' },
-    })
+    }, { stop = true })
     prev = mark[2]
   end
   c:blank()
@@ -236,7 +236,7 @@ local function draw_loads(c, stats, filter, min)
     local score = r.ms > 0 and fastest / r.ms or 1
     vim.list_extend(line, canvas.pill(score, 1, bar_w))
     line[#line + 1] = { right(canvas.ms(r.ms), 9), 'CinchMuted' }
-    c:add(line)
+    c:add(line, { stop = true })
   end
   c:blank()
 end

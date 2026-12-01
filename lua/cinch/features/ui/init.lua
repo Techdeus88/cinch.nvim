@@ -128,6 +128,10 @@ local ui = {
   tall = false, -- `-`: the tall height
   even = false, -- `=`: the list and the pane 50/50
   details = false, -- <CR> on a row: the pane on show, until <CR> again or <Esc>
+  shown = nil, ---@type string? what the list last drew: a view, or '?' for the keys
+  shown_view = nil, ---@type string? the view it last drew, so another one starts at its top
+  before_help = nil, ---@type table? the list's winsaveview() when ? came up
+  last_line = nil, ---@type integer? the cursor's line before it last moved
   help = false,
   selected = nil, ---@type string? plugin under the cursor
   trigger = nil, ---@type string? trigger under the cursor, in the Triggers view
@@ -351,6 +355,69 @@ local function install_focus(c, op)
   return title or first
 end
 
+--- The line the cursor may stop on nearest `l`, first in the way it was going, `dir`:
+--- what a click, gg, G or the mouse wheel lands on when that is a blank line or a note.
+---@param c cinch.ui.Canvas
+---@param l integer
+---@param dir 1|-1
+---@return integer
+local function nearest_stop(c, l, dir)
+  for _, d in ipairs({ dir, -dir }) do
+    for at = l, d > 0 and #c.lines or 1, d do
+      if c:stop(at) then
+        return at
+      end
+    end
+  end
+  return l
+end
+
+--- The first row, a plugin or a trigger, for the selection when a view starts.
+---@param c cinch.ui.Canvas
+---@return integer?
+local function nearest_row(c)
+  for l = 1, #c.lines do
+    if c.rows[l] then
+      return l
+    end
+  end
+end
+
+--- Whether any line from `from` to `to` is one the cursor stops on.
+---@param c cinch.ui.Canvas
+---@param from integer
+---@param to integer
+---@return boolean
+local function any_stop(c, from, to)
+  for l = from, to do
+    if c:stop(l) then
+      return true
+    end
+  end
+  return false
+end
+
+--- On the first line the cursor stops on, show what is above it too, from the very
+--- top: the filters, a note. On the last, what is below it, to the end.
+---@param l integer the cursor's line
+local function reveal(l)
+  local c = ui.canvas
+  if not c then
+    return
+  end
+  api.nvim_win_call(ui.list, function()
+    local h, view = api.nvim_win_get_height(0), vim.fn.winsaveview()
+    if not any_stop(c, 1, l - 1) and l <= h then
+      vim.fn.winrestview({ topline = 1 })
+    elseif not any_stop(c, l + 1, #c.lines) then
+      local top = math.max(1, #c.lines - h + 1)
+      if l >= top and view.topline < top then
+        vim.fn.winrestview({ topline = top })
+      end
+    end
+  end)
+end
+
 local function render()
   if not M.is_open() then
     return
@@ -401,15 +468,34 @@ local function render()
     c = part('dashboard').log(width, ui.ctx)
   end
   -- What the cursor is on, a row or a section title, so it stays on it when rows
-  -- move. Coming from another view, that is what this view had selected.
+  -- move. Back from the ? screen, that is what this view had selected.
   local field = not ui.help and paned[ui.view]
   local at = { row = field and ui[field] }
   if field and ui.canvas_of == ui.view then
     local l = api.nvim_win_get_cursor(ui.list)[1]
     at = { row = ui.canvas.rows[l], section = ui.canvas.sections[l] }
   end
+  -- Another view, or the ? screen, starts at its top; leaving ? goes back to where the
+  -- view was.
+  local shown = ui.help and '?' or ui.view
+  local fresh, back = ui.shown ~= shown and shown ~= ui.shown_view, nil
+  if ui.help and ui.shown ~= '?' then
+    ui.before_help = api.nvim_win_call(ui.list, vim.fn.winsaveview)
+  elseif not ui.help and ui.shown == '?' then
+    back, ui.before_help = ui.before_help, nil
+    fresh = ui.shown_view ~= ui.view
+  end
+  ui.shown = shown
+  if not ui.help then
+    ui.shown_view = ui.view
+  end
   ui.canvas, ui.canvas_of = c, not ui.help and ui.view or nil
   paint(ui.list, c)
+  if back and not fresh then
+    api.nvim_win_call(ui.list, function()
+      vim.fn.winrestview(back)
+    end)
+  end
   local pin = field == 'selected' and not ui.ctx.ask and install_focus(c, ui.ctx.op)
   if pin then
     api.nvim_win_set_cursor(ui.list, { pin, 0 })
@@ -417,6 +503,18 @@ local function render()
       vim.fn.winrestview({ topline = 1 })
     end)
     ui.selected = c.rows[pin]
+  elseif fresh then
+    -- The window scrolled to its very top, the cursor on the first row, selected in a
+    -- paned view; with no rows, the first line it stops on.
+    local l = nearest_row(c) or (c:has_stops() and nearest_stop(c, 1, 1)) or 1
+    api.nvim_win_set_cursor(ui.list, { l, 0 })
+    api.nvim_win_call(ui.list, function()
+      vim.fn.winrestview({ topline = 1 })
+    end)
+    ui.last_line = l
+    if field then
+      ui[field] = c.rows[l]
+    end
   elseif field then
     local first
     for l = 1, #c.lines do
@@ -490,22 +588,6 @@ local function read_orphans()
   end
 end
 
---- The line the cursor may stop on nearest `l`, below it first: what a click, gg or G
---- lands on when it is a blank line, a rule or a note.
----@param c cinch.ui.Canvas
----@param l integer
----@return integer
-local function nearest_stop(c, l)
-  for dir = 1, -1, -2 do
-    for at = l, dir > 0 and #c.lines or 1, dir do
-      if c:stop(at) then
-        return at
-      end
-    end
-  end
-  return l
-end
-
 --- The cursor moved: keep it on a line it stops on, select the plugin under it and show
 --- it in the pane.
 local function on_cursor()
@@ -514,8 +596,14 @@ local function on_cursor()
     return
   end
   local l = api.nvim_win_get_cursor(ui.list)[1]
+  local was = ui.last_line
+  ui.last_line = l
   if c:has_stops() and not c:stop(l) then
-    return api.nvim_win_set_cursor(ui.list, { nearest_stop(c, l), 0 })
+    -- First the way it was going: the wheel scrolling up must not be pulled back down.
+    local to = nearest_stop(c, l, was and l < was and -1 or 1)
+    ui.last_line = to
+    api.nvim_win_set_cursor(ui.list, { to, 0 })
+    return reveal(to)
   end
   local field = paned[ui.view]
   if not field or ui.help then
@@ -652,6 +740,7 @@ key_list = function()
       redraw = redraw,
       read_orphans = read_orphans,
       scroll_pane = scroll_pane,
+      reveal = reveal,
       has_pane = function()
         return paned[ui.view] ~= nil and not ui.help
       end,
@@ -883,7 +972,7 @@ function M.close()
     ui[k] = nil
   end
   ui.canvas, ui.canvas_of, ui.pane_of, ui.released, ui.trigger = nil, nil, nil, false, nil
-  ui.details = false
+  ui.details, ui.shown, ui.shown_view, ui.before_help, ui.last_line = false, nil, nil, nil, nil
   ui.ctx.marked = {}
   pcall(api.nvim_del_augroup_by_name, 'cinch_ui')
   animate()

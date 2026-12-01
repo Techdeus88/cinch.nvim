@@ -143,7 +143,14 @@ function M.portable(v, seen)
   end
   local out = {}
   for k, x in pairs(v) do
-    out[(list or dict) and k or tostring(k)] = M.portable(x, seen)
+    -- Only tables recurse; a plain value is copied here, without a call of its own.
+    local tx = type(x)
+    if tx == 'table' then
+      x = M.portable(x, seen)
+    elseif tx == 'userdata' or tx == 'thread' then
+      x = tostring(x)
+    end
+    out[(list or dict) and k or tostring(k)] = x
   end
   seen[v] = nil
   return out
