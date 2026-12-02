@@ -77,6 +77,11 @@ H.after_startup(function()
     return
   end
   if H.phase == 2 then
+    -- A new session runs what phase 1 moved to: nothing newer.
+    vim.cmd('Cinch update cinch')
+    H.wait(function()
+      return not require('cinch.keep').updating and H.noted('cinch is up to date')
+    end, 'cinch is up to date')
     return
   end
 
@@ -113,6 +118,14 @@ H.after_startup(function()
   pack.update(nil, { force = true, offline = true })
   H.eq(#logged(), messages, ':Cinch update names only your plugins')
 
+  -- The check moved it first: this session still runs the old code, so it is not up to date.
+  local moved_to = vim.pack.get({ 'cinch.nvim' }, { info = false })[1].rev
+  vim.cmd('Cinch update cinch')
+  H.wait(function()
+    return not keep.updating and H.noted('cinch updated to ' .. moved_to:sub(1, 7))
+  end, 'restart to use what the check moved to')
+  H.eq(H.noted('cinch is up to date'), false, 'never up to date while older code runs')
+
   -- :Cinch update cinch: now, not at the next check; the footer asks, then says how it went.
   local function footer()
     local w = require('cinch.features.ui').windows()
@@ -131,10 +144,16 @@ H.after_startup(function()
   local now = vim.pack.get({ 'cinch.nvim' }, { info = false })[1].rev
   H.eq(now ~= before, true, 'confirm = false: it updates at once')
   H.eq(H.noted('cinch updated to ' .. now:sub(1, 7) .. ' · restart to use it'), true, 'and says to what')
+
+  -- A fetch that fails says so, with git's message, rather than up to date.
+  local url = vim.trim(vim.fn.system({ 'git', '-C', dir, 'remote', 'get-url', 'origin' }))
+  H.sh({ 'git', 'remote', 'set-url', 'origin', 'file://' .. H.home .. '/no-such-repo' }, dir)
   vim.cmd('Cinch update cinch')
   H.wait(function()
-    return not keep.updating and H.noted('cinch is up to date')
-  end, 'cinch is up to date')
+    return not keep.updating and H.noted('could not update cinch: .*no%-such%-repo')
+  end, 'the failed fetch')
+  H.eq(H.noted('cinch is up to date'), false, 'and never up to date')
+  H.sh({ 'git', 'remote', 'set-url', 'origin', url }, dir)
   H.eq(
     vim.list_contains(vim.fn.getcompletion('Cinch update ', 'cmdline'), 'cinch'),
     true,

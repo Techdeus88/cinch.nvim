@@ -15,6 +15,7 @@ local M = {}
 ---@field path string
 ---@field version? string|vim.VersionRange the pin, from `self` or a spec of yours
 ---@field self? true cinch itself, not an extension
+---@field loaded? string the commit checked out at startup: the code this session runs
 
 ---@type table<string, cinch.Kept> by name
 M.kept = {}
@@ -43,6 +44,27 @@ local function origin_of(dir)
   return section and section:match('\n%s*url%s*=%s*(%S+)')
 end
 
+--- The commit checked out in `dir`, read from its .git files: no git process at startup.
+---@param dir string
+---@return string?
+local function head_file(dir)
+  local function read(name)
+    local f = io.open(vim.fs.joinpath(dir, '.git', name))
+    if not f then
+      return ''
+    end
+    local text = f:read('*a')
+    f:close()
+    return text
+  end
+  local h = vim.trim(read('HEAD'))
+  local ref = h:match('^ref:%s*(%S+)')
+  if not ref then
+    return h:match('^%x+$')
+  end
+  return vim.trim(read(ref)):match('^%x+$') or (read('packed-refs') .. '\n'):match('(%x+) ' .. vim.pesc(ref) .. '\n')
+end
+
 --- Keep the repo at `dir`, when it is in vim.pack's folder: a checkout anywhere else is yours.
 ---@param dir string
 ---@param pin? table `version`, `tag`, `branch` or `commit`, as a spec pins
@@ -57,7 +79,13 @@ local function add(dir, pin, own)
   end
   local name = vim.fs.basename(dir)
   local s = spec.normalize(vim.tbl_extend('force', pin or {}, { src = src }))
-  M.kept[name] = { src = src, path = vim.fs.joinpath(pack.dir, name), version = s and s.version, self = own or nil }
+  M.kept[name] = {
+    src = src,
+    path = vim.fs.joinpath(pack.dir, name),
+    version = s and s.version,
+    self = own or nil,
+    loaded = head_file(dir),
+  }
 end
 
 --- Seed the lockfile with each one missing from it, as vim.pack would write it. Otherwise
@@ -139,7 +167,7 @@ function M.specs()
   return out
 end
 
----@type fun(moved: table<string, string>)[] waiting for the update under way
+---@type fun(moved: table<string, string>, errs: table<string, string>)[] waiting for the update under way
 local waiting = {}
 
 --- The commit checked out in `path`.
@@ -151,20 +179,22 @@ local function head(path)
 end
 
 --- Fetch each in the background, then move it to what it fetched, offline and in
---- silence. `done` gets the ones that moved, each with its new commit; one asked for
---- while an update is under way gets that update's.
----@param done? fun(moved: table<string, string>)
+--- silence. `done` gets the ones that moved, each with its new commit, and the ones that
+--- failed, each with git's or vim.pack's message; one asked for while an update is under
+--- way gets that update's.
+---@param done? fun(moved: table<string, string>, errs: table<string, string>)
 function M.update(done)
   waiting[#waiting + 1] = done
   if M.updating then
     return
   end
   local names = vim.tbl_keys(M.kept)
+  local errs = {}
   local function finish(moved)
     local cbs = waiting
     waiting = {}
     for _, cb in ipairs(cbs) do
-      cb(moved)
+      cb(moved, errs)
     end
   end
   if #names == 0 then
@@ -180,7 +210,10 @@ function M.update(done)
     if not pack.idle() then
       return vim.defer_fn(apply, 1000)
     end
-    pack.quiet(vim.pack.update, names, { force = true, offline = true })
+    local ok, err = pack.quiet(vim.pack.update, names, { force = true, offline = true })
+    if not ok then
+      errs['vim.pack'] = tostring(err)
+    end
     M.updating = false
     local moved = {}
     for _, name in ipairs(names) do
@@ -192,7 +225,10 @@ function M.update(done)
     finish(moved)
   end
   local left = #names
-  local function fetched()
+  local function fetched(name, r)
+    if r.code ~= 0 then
+      errs[name] = vim.trim(r.stderr or '') ~= '' and vim.trim(r.stderr) or ('exit ' .. r.code)
+    end
     left = left - 1
     if left == 0 then
       vim.schedule(apply)
@@ -200,8 +236,11 @@ function M.update(done)
   end
   for _, name in ipairs(names) do
     local args = { 'git', 'fetch', '--quiet', '--tags', '--force', '--recurse-submodules=yes', 'origin' }
-    if not pcall(vim.system, args, { cwd = M.kept[name].path, timeout = 45000 }, fetched) then
-      fetched()
+    local ok, err = pcall(vim.system, args, { cwd = M.kept[name].path, text = true, timeout = 45000 }, function(r)
+      fetched(name, r)
+    end)
+    if not ok then
+      fetched(name, { code = -1, stderr = tostring(err) })
     end
   end
 end
@@ -217,17 +256,27 @@ function M.update_now(confirm)
     if ui then
       ui.open()
     end
-    M.update(function(moved)
-      if next(moved) == nil then
-        return events.report('cinch is up to date')
+    M.update(function(moved, errs)
+      for _, err in vim.spairs(errs) do
+        events.report(('could not update cinch: %s'):format(err), vim.log.levels.ERROR)
+      end
+      -- Against the code running, not what this update moved: a check may have moved it first.
+      local rev, newer
+      for name, k in vim.spairs(M.kept) do
+        local now = head(k.path)
+        if now and (moved[name] or (k.loaded and now ~= k.loaded)) then
+          newer = newer or now
+        end
+        rev = k.self and now or rev
+      end
+      if not newer then
+        if next(errs) == nil then
+          events.report('cinch is up to date')
+        end
+        return
       end
       -- cinch's own commit; with `self = false`, the extension that moved.
-      local rev
-      for _, k in pairs(M.kept) do
-        rev = k.self and head(k.path) or rev
-      end
-      rev = rev or select(2, next(moved))
-      events.report(('cinch updated to %s · restart to use it'):format(rev:sub(1, 7)))
+      events.report(('cinch updated to %s · restart to use it'):format((rev or newer):sub(1, 7)))
     end)
   end
   if not confirm then
