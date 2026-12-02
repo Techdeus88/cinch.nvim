@@ -200,21 +200,19 @@ local function draw_marks(c, m)
   c:blank()
 end
 
---- Every loaded plugin's load time, slowest first. The fastest fills its bar and is the
---- yardstick: each bar is fastest/own, so the shorter the bar, the slower the plugin.
+--- Every loaded plugin's load time, slowest first. The slowest fills its bar and is the
+--- yardstick: each bar is own/slowest, so the longer the bar, the slower the plugin.
 ---@param c cinch.ui.Canvas
 ---@param stats table
 ---@param filter? string lower case
 ---@param min number hide what took less, in ms
 local function draw_loads(c, stats, filter, min)
-  local list, fastest = {}, math.huge
+  local list, slowest = {}, 0
   for name, r in pairs(stats.plugins) do
     local ms = r.packadd + r.config
     if ms >= min and (not filter or name:lower():find(filter, 1, true)) then
       list[#list + 1] = { name = name, ms = ms }
-      if ms > 0 then
-        fastest = math.min(fastest, ms)
-      end
+      slowest = math.max(slowest, ms)
     end
   end
   if #list == 0 then
@@ -232,9 +230,7 @@ local function draw_loads(c, stats, filter, min)
   local bar_w = math.max(6, math.min(30, c.width - name_w - 16))
   for _, r in ipairs(list) do
     local line = { { '   ' .. fit(r.name, name_w) .. ' ', 'CinchName' } }
-    -- A plugin that took no time scores as well as the fastest.
-    local score = r.ms > 0 and fastest / r.ms or 1
-    vim.list_extend(line, canvas.pill(score, 1, bar_w))
+    vim.list_extend(line, canvas.pill(r.ms, slowest, bar_w))
     line[#line + 1] = { right(canvas.ms(r.ms), 9), 'CinchMuted' }
     c:add(line, { stop = true })
   end

@@ -94,7 +94,7 @@ H.after_startup(function()
     'no functions unless asked for'
   )
 
-  -- Profile: every loaded plugin's load time, slowest first, the fastest at a full bar.
+  -- Profile: every loaded plugin's load time, slowest first, the slowest at a full bar.
   stats.plugins.early.packadd, stats.plugins.early.config = 4, 0
   stats.plugins['beta.nvim'].packadd, stats.plugins['beta.nvim'].config = 1, 0
   stats.plugins['alpha.nvim'].packadd, stats.plugins['alpha.nvim'].config = 2, 0
@@ -116,8 +116,9 @@ H.after_startup(function()
       fill[hl[1] + 1] = (hl[3] - hl[2]) / #'━'
     end
   end
-  H.eq(fill[at['beta.nvim']], bars['beta.nvim'], 'the fastest fills its bar')
-  H.eq(fill[at.early], math.floor(bars.early / 4 + 0.5), 'and scores the rest: 4x slower, a quarter bar')
+  H.eq(fill[at.early], bars.early, 'the slowest fills its bar')
+  H.eq(fill[at['alpha.nvim']], math.floor(bars.early / 2 + 0.5), 'half as slow, half a bar')
+  H.eq(fill[at['beta.nvim']], math.floor(bars.early / 4 + 0.5), 'a quarter as slow, a quarter bar')
 
   local history = stats.history()
   if H.phase == 1 then
