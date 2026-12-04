@@ -82,6 +82,9 @@ H.after_startup(function()
   H.commit(gamma_dir, 'feat: four')
   seen.updating = nil
   vim.cmd('Cinch update! gamma')
+  H.wait(function()
+    return H.noted('Updated 1 of 1 plugin in [%d.]+m?s$') and seen.updating ~= nil
+  end, 'the check, then the update')
   H.eq(seen.updating ~= nil and seen.updating:find('Updating plugins', 1, true) ~= nil, true, 'it opens the window')
   H.eq(H.noted('Updated 1 of 1 plugin'), true, 'and says how it ended')
 

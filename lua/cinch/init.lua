@@ -77,7 +77,8 @@ end
 ---@field module? boolean require() of a plugin's module loads the plugin; default true
 ---@field cmd_prefix? string the name of the user command; default 'Cinch'
 ---@field self? boolean|{ version?: any, tag?: string, branch?: string, commit?: string } keep cinch current through
----vim.pack, in silence, when it lives in vim.pack's folder; a table pins it, as in a spec; default true: its default branch
+---vim.pack, in silence, when it lives in vim.pack's folder; a table pins it, as in a spec; default true: its default
+---branch
 ---@field features? string[] modules under cinch.features to load; default { 'messages', 'stats', 'updates', 'ui' }
 ---@field extensions? table<string, table> extensions to load before any spec is read, each with its options; default {}
 ---@field [string] table a feature's options, under its name

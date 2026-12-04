@@ -1,6 +1,6 @@
 -- A check measures from the checked-out commit, the one vim.pack.update moves from, not
--- the lockfile's: git can move a plugin by hand, a `git pull` in its folder say. And a
--- check whose fetches end while vim.pack runs reads once it returns, without failing.
+-- the lockfile's: git can move a plugin by hand, a `git pull` in its folder say. And an
+-- update asked for while a check fetches waits for it.
 -- A plugin vim.pack could not update, which it says only in its log, counts as failed.
 local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 
@@ -37,14 +37,16 @@ H.after_startup(function()
   u.apply({ 'alpha.nvim' })
   H.eq(head(), newest, 'and applying moves it')
 
-  -- A check that runs into an update: its fetches end while vim.pack.update waits.
+  -- An update asked for while a check fetches waits its turn, and Neovim does not.
   H.commit(alpha_dir, 'feat: two')
+  newest = head()
   u.check()
-  pack.update({ 'alpha.nvim' }, { force = true })
+  H.eq(pack.update({ 'alpha.nvim' }, { force = true }), true, 'the update is taken')
+  H.eq({ u.checking, head() }, { true, newest }, 'and has not run yet')
   H.wait(function()
-    return not u.checking
-  end, 'the check')
-  H.eq(H.noted('update check failed'), false, 'the check waits for vim.pack')
+    return not u.checking and pack.updating == 0
+  end, 'the check, then the update')
+  H.eq(head() ~= newest, true, 'the update moved it')
   H.eq(u.results['alpha.nvim'], nil, 'and sees the update landed')
 
   -- Its origin gone: vim.pack's fetch fails, yet the call returns fine.

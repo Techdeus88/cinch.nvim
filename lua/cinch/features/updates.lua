@@ -1,12 +1,10 @@
 -- Update checks: which plugins have new commits, without changing anything on disk.
---   1. `git fetch` every plugin in parallel, in the background, with vim.pack's arguments
---   2. one offline vim.pack.get: vim.pack works out each plugin's target the way an update would;
---      on Neovim 0.12, whose get() does not, git does, plugin by plugin. The checked-out
---      commit always comes from git: get() gives the lockfile's
---   3. `git log` for each plugin that would move, also in parallel
--- Applying runs vim.pack.update offline, so it uses what the check fetched.
+-- Only git runs, in the background, a few plugins at a time: vim.pack.get would hold
+-- Neovim while it waits for git. Applying runs vim.pack.update offline, so it uses what
+-- the check fetched. What a check of every plugin finds is saved for your other sessions.
 
 local events = require('cinch.events')
+local git = require('cinch.git')
 local ops = require('cinch.ops')
 local pack = require('cinch.pack')
 local progress = require('cinch.progress')
@@ -18,110 +16,117 @@ local uv = vim.uv
 local M = {}
 
 ---@class cinch.updates.Opts
----@field fresh? integer seconds a check stays fresh: opening the UI checks again only after. Default 300
+---@field fresh? integer seconds a check stays fresh, in every session: opening the UI checks again only after.
+---Default 86400 (a day)
 ---@field every? integer|false seconds between background checks while Neovim runs, quiet unless
 ---something is pending. Default 86400 (a day), false: none
 
 ---@type cinch.updates.Opts
-M.opts = { fresh = 300, every = 86400 }
+M.opts = { fresh = 86400, every = 86400 }
+
+-- More than 8 at once and starting them is long enough to notice.
+local jobs = 8
+-- git's exit code here when a fetch ran out of time.
+local timed_out = 124
+-- Seconds before opening the UI checks again after a check that reached no remote.
+local retry = 300
 
 ---@class cinch.Update
 ---@field rev string checked-out commit
 ---@field rev_to string the commit an update moves to
+---@field pin string the version asked for, as text
 ---@field commits { hash: string, subject: string }[] what it brings, newest first
 
 ---@type table<string, cinch.Update> pending updates by plugin name
 M.results = {}
 ---@type table<string, string> plugins whose fetch failed, with git's message
 M.failed = {}
----@type integer? os.time() of the last finished check
+---@type integer? os.time() of the last check of every plugin, by any session
 M.checked_at = nil
 M.checking = false
-
----@class cinch.Refs
----@field branches string[] the remote's branches, its default first
----@field tags string[] newest version first
-
----@type table<string, cinch.Refs> what vim.pack.get found at the last check, by plugin name
+---@type table<string, cinch.Refs> what the last check found, by plugin name
 M.refs = {}
 
---- Keep what vim.pack.get gave beside the revisions: it runs git for them on every call,
---- and waits in vim.wait while it does, so nothing else calls it just for these.
----@param data vim.pack.PlugData[]
-local function keep_refs(data)
-  for _, d in ipairs(data) do
-    M.refs[d.spec.name] = { branches = d.branches or {}, tags = d.tags or {} }
+-- Its modification time is when that check ended.
+M.file = vim.fs.joinpath(vim.fn.stdpath('state') --[[@as string]], 'cinch', 'updates.json')
+
+---@type integer? os.time() of the last check that reached no remote
+local offline_at
+---@type integer hrtime the current check started
+local started = 0
+---@type table<string, cinch.Update> what the current check has found so far
+local found = {}
+---@type integer fetches of the current check that timed out
+local timeouts = 0
+---@type fun()? an update asked for while a check runs, for when it ends
+local after_check
+
+local function save()
+  local tmp = ('%s.%d'):format(M.file, uv.os_getpid())
+  vim.fn.mkdir(vim.fs.dirname(M.file), 'p')
+  local f = io.open(tmp, 'w')
+  if f then
+    f:write(vim.json.encode({ results = M.results, refs = M.refs }))
+    f:close()
+    uv.fs_rename(tmp, M.file)
+  end
+end
+
+--- Take over what another session's check found, when it is newer than this one's.
+local function load()
+  local stat = uv.fs_stat(M.file)
+  if not stat or stat.mtime.sec <= (M.checked_at or 0) then
+    return
+  end
+  local f = io.open(M.file)
+  local ok, saved = pcall(vim.json.decode, f and f:read('*a') or '')
+  if f then
+    f:close()
+  end
+  if not ok or type(saved) ~= 'table' or type(saved.results) ~= 'table' or type(saved.refs) ~= 'table' then
+    return
+  end
+  M.checked_at, M.refs, M.results = stat.mtime.sec, saved.refs, {}
+  for name, u in pairs(saved.results) do
+    local p = state.plugins[name]
+    if p and tostring(p.version) == u.pin then
+      -- Read again: another session may have moved it.
+      p.rev = nil
+      M.results[name] = pack.rev(p) == u.rev and u or nil
+    end
   end
   events.emit('Refs', {})
-end
-
---- git, the way vim.pack runs it: no auto-gc messages, no GIT_DIR from outside.
----@param args string[]
----@param cwd string
----@param cb fun(r: vim.SystemCompleted)
----@param timeout? integer ms before git is killed, so a hung remote never holds an update up
----@param p? cinch.Plugin git runs with --progress, and its row shows how far it is
-local function git(args, cwd, cb, timeout, p)
-  local env = vim.fn.environ()
-  env.GIT_DIR, env.GIT_WORK_TREE, env.GIT_INDEX_FILE = nil, nil, nil
-  local cmd = vim.list_extend({ 'git', '-c', 'gc.auto=0' }, args)
-  local opts = { cwd = cwd, text = true, env = env, clear_env = true, timeout = timeout }
-  local said
-  if p then
-    opts.stderr, said = progress.reader(p, 'fetch')
-  end
-  vim.system(cmd, opts, function(r)
-    if said then
-      r.stderr = said()
-    end
-    vim.schedule(function()
-      cb(r)
-    end)
-  end)
-end
-
---- A callback that runs `fn` once it has been called `n` times.
----@param n integer
----@param fn fun()
----@return fun()
-local function join(n, fn)
-  if n == 0 then
-    fn()
-  end
-  return function()
-    n = n - 1
-    if n == 0 then
-      fn()
-    end
-  end
+  events.emit('Updates', { results = M.results })
 end
 
 --- Whether the last check is recent enough to skip another.
 ---@return boolean
 function M.fresh()
-  return M.checked_at ~= nil and os.time() - M.checked_at < M.opts.fresh
+  load()
+  local now = os.time()
+  return now - (M.checked_at or 0) < M.opts.fresh or now - (offline_at or 0) < retry
 end
 
----@type integer hrtime the current check started
-local started = 0
----@type integer the check's fetches still running
-local fetching = 0
-
 ---@param plugins cinch.Plugin[]
----@param results table<string, cinch.Update>
+---@param all boolean the check covered every plugin
 ---@param opts { notify?: boolean, on_done?: fun(results: table<string, cinch.Update>) }
----@param failed? boolean the check could not read what was fetched: every earlier result stands
-local function finish(plugins, results, opts, failed)
+local function finish(plugins, all, opts)
   for _, p in ipairs(plugins) do
     if p.activity == 'checking' then
       state.activity(p, nil)
     end
     -- A failed fetch learned nothing: what an earlier check found still stands.
-    if not (failed or M.failed[p.name]) then
-      M.results[p.name] = results[p.name]
+    if not M.failed[p.name] then
+      M.results[p.name] = found[p.name]
     end
   end
-  M.checked_at, M.checking = os.time(), false
+  M.checking = false
+  if all and #plugins > 0 and vim.tbl_count(M.failed) == #plugins then
+    offline_at = os.time()
+  elseif all then
+    M.checked_at, offline_at = os.time(), nil
+    save()
+  end
   for name, err in pairs(M.failed) do
     events.report(('could not fetch `%s`: %s'):format(name, err), levels.WARN)
   end
@@ -141,125 +146,71 @@ local function finish(plugins, results, opts, failed)
   if opts.notify then
     events.report(ops.summary('check', done))
   end
+  events.emit('Refs', {})
   events.emit('Updates', { results = M.results })
   if opts.on_done then
     opts.on_done(M.results)
   end
-end
-
----@param ref string
----@param cwd string
----@param cb fun(sha?: string)
-local function rev_parse(ref, cwd, cb)
-  git({ 'rev-parse', '--verify', '--quiet', ref .. '^{commit}' }, cwd, function(r)
-    cb(r.code == 0 and vim.trim(r.stdout or '') or nil)
-  end)
-end
-
---- The commit an update would move a plugin to, worked out the way vim.pack does:
---- the default branch, a branch, tag or commit, or the newest tag in a range.
----@param d vim.pack.PlugData
----@param cb fun(sha?: string)
-local function target(d, cb)
-  local v = d.spec.version
-  if v == nil then
-    return rev_parse('origin/HEAD', d.path, cb)
+  local fn = after_check
+  after_check = nil
+  if fn then
+    fn()
   end
-  if type(v) == 'string' then
-    return rev_parse('refs/remotes/origin/' .. v, d.path, function(sha)
-      if sha then
-        cb(sha)
-      else
-        rev_parse(v, d.path, cb)
+end
+
+--- Fetch a plugin and note what an update would bring.
+---@param p cinch.Plugin
+---@param done fun()
+local function inspect(p, done)
+  -- A network that hangs: the rest would each wait as long.
+  if timeouts >= jobs then
+    M.failed[p.name] = 'exit ' .. timed_out
+    return done()
+  end
+  local stderr, said = progress.reader(p, 'fetch')
+  git.fetch(p.path, function(r)
+    if r.code ~= 0 then
+      timeouts = timeouts + (r.code == timed_out and 1 or 0)
+      local err = vim.trim(r.stderr or said())
+      M.failed[p.name] = err ~= '' and err or ('exit ' .. r.code)
+      return done()
+    end
+    progress.set(p, 100)
+    git.look(p.path, p.version, function(look)
+      M.refs[p.name] = look.refs
+      local rev, rev_to = look.rev, look.rev_to
+      if not rev or not rev_to or rev == rev_to then
+        return done()
       end
-    end)
-  end
-  git({ 'tag', '--list' }, d.path, function(r)
-    local best, best_ver
-    for tag in (r.stdout or ''):gmatch('[^\n]+') do
-      local ver = vim.version.parse(tag, { strict = true })
-      if ver and v:has(ver) and (not best_ver or ver > best_ver) then
-        best, best_ver = tag, ver
-      end
-    end
-    if best then
-      rev_parse('refs/tags/' .. best, d.path, cb)
-    else
-      cb(nil)
-    end
-  end)
-end
-
---- vim.pack.get() gives the lockfile's `rev`, but an update moves from the checked-out
---- commit, and the two part when git moves a plugin by hand: read `rev` from HEAD.
---- Neovim 0.12's get() has no `rev_to` either: fill it in. Then call `cb`.
----@param data vim.pack.PlugData[]
----@param cb fun()
-local function with_revs(data, cb)
-  local old = vim.fn.has('nvim-0.13') == 0
-  local resolved = join(#data * (old and 2 or 1), cb)
-  for _, d in ipairs(data) do
-    rev_parse('HEAD', d.path, function(sha)
-      d.rev = sha
-      resolved()
-    end)
-    if old then
-      target(d, function(sha)
-        d.rev_to = sha
-        resolved()
-      end)
-    end
-  end
-end
-
----@param plugins cinch.Plugin[]
----@param data vim.pack.PlugData[]
----@param opts table
-local function log(plugins, data, opts)
-  local moving = vim.tbl_filter(function(d)
-    return d.rev and d.rev_to and d.rev ~= d.rev_to and not M.failed[d.spec.name]
-  end, data)
-  local results = {}
-  local logged = join(#moving, function()
-    finish(plugins, results, opts)
-  end)
-  for _, d in ipairs(moving) do
-    -- Empty when the target is older, a pin moved back; it still counts as an update.
-    git({ 'log', '--format=%h%x09%s', d.rev .. '..' .. d.rev_to }, d.path, function(r)
-      local commits = {}
-      for line in (r.stdout or ''):gmatch('[^\n]+') do
-        local hash, subject = line:match('^(%S+)\t(.*)$')
-        if hash then
-          commits[#commits + 1] = { hash = hash, subject = subject }
+      -- Empty when the target is older, a pin moved back; it still counts as an update.
+      git.run({ 'log', '--format=%h%x09%s', rev .. '..' .. rev_to }, p.path, function(l)
+        local commits = {}
+        for line in (l.stdout or ''):gmatch('[^\n]+') do
+          local hash, subject = line:match('^(%S+)\t(.*)$')
+          if hash then
+            commits[#commits + 1] = { hash = hash, subject = subject }
+          end
         end
-      end
-      results[d.spec.name] = { rev = d.rev, rev_to = d.rev_to, commits = commits }
-      logged()
+        found[p.name] = { rev = rev, rev_to = rev_to, pin = tostring(p.version), commits = commits }
+        done()
+      end)
     end)
-  end
+  end, stderr)
 end
 
----@param plugins cinch.Plugin[]
----@param opts table
-local function resolve(plugins, opts)
-  -- The fetches may end while vim.pack runs, an update say: read once it returns.
-  if pack.busy() then
+--- inspect(), once no update runs.
+---@param p cinch.Plugin
+---@param done fun()
+local function take_turn(p, done)
+  if pack.updating > 0 then
     return vim.defer_fn(function()
-      resolve(plugins, opts)
+      take_turn(p, done)
     end, 50)
   end
-  local names = vim.tbl_map(function(p)
-    return p.name
-  end, plugins)
-  local ok, data = pack.get(names, { offline = true })
-  if not ok then
-    events.report(('update check failed: %s'):format(data), levels.ERROR)
-    return finish(plugins, {}, opts, true)
-  end
-  ---@cast data vim.pack.PlugData[]
-  keep_refs(data)
-  with_revs(data, function()
-    log(plugins, data, opts)
+  pack.fetching = pack.fetching + 1
+  inspect(p, function()
+    pack.fetching = pack.fetching - 1
+    done()
   end)
 end
 
@@ -278,31 +229,21 @@ function M.check(names, opts)
   local plugins = vim.tbl_filter(function(p)
     return p.path ~= nil and (not names or vim.list_contains(names, p.name))
   end, state.list)
-  M.checking, M.failed, started = true, {}, uv.hrtime()
+  M.checking, M.failed, found, timeouts, started = true, {}, {}, 0, uv.hrtime()
   events.emit('Checking', {
     names = vim.tbl_map(function(p)
       return p.name
     end, plugins),
   })
-  local n = 0
-  local fetched = join(#plugins, function()
-    resolve(plugins, opts)
-  end)
   for _, p in ipairs(plugins) do
     -- A plugin already busy, building say, keeps showing that.
     if p.activity == nil then
       state.activity(p, 'checking')
     end
-    -- vim.pack's own fetch: tags too, and conflicting tags follow the remote. With
-    -- --progress, not --quiet, which hides how far the download is.
-    fetching = fetching + 1
-    git({ 'fetch', '--progress', '--tags', '--force', '--recurse-submodules=yes', 'origin' }, p.path, function(r)
-      fetching = fetching - 1
-      if r.code ~= 0 then
-        M.failed[p.name] = vim.trim(r.stderr or ('exit ' .. r.code))
-      else
-        progress.set(p, 100)
-      end
+  end
+  local n = 0
+  git.each(plugins, jobs, function(p, next)
+    take_turn(p, function()
       n = n + 1
       if events.has('Progress') then
         events.emit(
@@ -310,9 +251,11 @@ function M.check(names, opts)
           { title = 'Checking plugins', done = n, total = #plugins, name = p.name, status = 'running' }
         )
       end
-      fetched()
-    end, 45000, p)
-  end
+      next()
+    end)
+  end, function()
+    finish(plugins, names == nil, opts)
+  end)
 end
 
 --- Apply pending updates, offline: the commits the last check fetched.
@@ -323,10 +266,7 @@ function M.apply(names)
     return events.report('nothing to update')
   end
   table.sort(names)
-  local ok, err = pack.update(names, { force = true, offline = true })
-  if not ok then
-    events.report(('update failed: %s'):format(err), levels.ERROR)
-  end
+  pack.update(names, { force = true, offline = true })
 end
 
 --- Ask on the row of each plugin in `pending`, which the last check found something new
@@ -359,20 +299,27 @@ function M.ask(pending, names)
 end
 
 --- Check, then ask on the row of each plugin that has something new, as ask() does.
+--- While another check runs, this waits for it to end.
 ---@param names? string[] default: every plugin
-function M.review(names)
+---@param force? boolean apply without asking
+function M.review(names, force)
   if M.checking then
-    return events.report('an update check is already running')
+    after_check = function()
+      M.review(names, force)
+    end
+    return
   end
   M.check(names, {
     notify = true,
     on_done = function(results)
-      M.ask(
-        vim.tbl_filter(function(name)
-          return results[name] ~= nil
-        end, names or vim.tbl_keys(results)),
-        names
-      )
+      local pending = vim.tbl_filter(function(name)
+        return results[name] ~= nil
+      end, names or vim.tbl_keys(results))
+      if force then
+        M.apply(pending)
+      else
+        M.ask(pending, names)
+      end
     end,
   })
 end
@@ -397,32 +344,38 @@ M.commands = {
 ---@type uv.uv_timer_t? the background check timer, while `every` is set
 M.timer = nil
 
---- Check every `every` seconds, in the background. Quiet unless updates are pending;
---- a tick that finds a check running or vim.pack busy waits for the next one.
+--- Check once `every` seconds have passed since the last check, by any session. Quiet
+--- unless updates are pending; a check already running or vim.pack busy skips a turn.
 local function schedule()
   local every = M.opts.every
   if not every or every <= 0 then
     return
   end
   M.timer = uv.new_timer()
-  M.timer:start(
-    every * 1000,
-    every * 1000,
-    vim.schedule_wrap(function()
-      if M.checking or not pack.idle() then
-        return
-      end
-      M.check(nil, {
-        on_done = function(results)
-          local n = vim.tbl_count(results)
-          if n > 0 then
-            local check = require('cinch.usercmd').text('check')
-            events.report(('%d update%s available · %s lists them'):format(n, n == 1 and '' or 's', check))
-          end
-        end,
-      })
-    end)
-  )
+  local function wait(seconds)
+    M.timer:start(
+      seconds * 1000,
+      0,
+      vim.schedule_wrap(function()
+        load()
+        local left = every - (os.time() - (M.checked_at or 0))
+        wait(left > 0 and left or every)
+        if left > 0 or M.checking or not pack.idle() then
+          return
+        end
+        M.check(nil, {
+          on_done = function(results)
+            local n = vim.tbl_count(results)
+            if n > 0 then
+              local check = require('cinch.usercmd').text('check')
+              events.report(('%d update%s available · %s lists them'):format(n, n == 1 and '' or 's', check))
+            end
+          end,
+        })
+      end)
+    )
+  end
+  wait(every)
   -- Only while Neovim runs: a pending timer must not keep it open.
   M.timer:unref()
 end
@@ -432,17 +385,10 @@ function M.setup(opts)
   M.opts = vim.tbl_extend('force', M.opts, opts or {})
   events.define('Updates') -- { results }: a check finished
   events.define('Refs') -- {}: M.refs changed
-  -- Two fetches in one repo race for its refs, and vim.pack's loses quietly: an update
-  -- waits for the check's.
-  events.on('PackOpPre', function(d)
-    if d.op == 'update' and fetching > 0 then
-      vim.wait(60000, function()
-        return fetching == 0
-      end, 10)
-    end
-  end)
+  events.on('Later', load, { once = true })
   -- An update that landed is no longer pending, whoever applied it.
   events.on('Pack', function(d)
+    found[d.name] = nil
     if d.kind ~= 'install' and M.results[d.name] then
       M.results[d.name] = nil
       events.emit('Updates', { results = M.results })

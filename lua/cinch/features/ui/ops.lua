@@ -149,7 +149,8 @@ function M.progress(w, d)
       M.colorscheme(w)
     end
   elseif counts and d.done then
-    op.done = math.min(d.done, op.total)
+    -- Updates apply in batches, and vim.pack counts each from 1.
+    op.done = math.max(op.done, math.min(d.done, op.total))
   end
   w.redraw()
 end

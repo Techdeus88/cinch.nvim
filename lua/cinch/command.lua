@@ -59,11 +59,11 @@ M.commands = {
       end
       local which = #args > 0 and args or nil
       local updates = package.loaded['cinch.features.updates']
-      -- Without !, cinch checks and asks on the rows; with no update feature, vim.pack's tab.
-      if bang or not updates then
-        cinch.update(which, { force = bang })
+      -- With no update feature, vim.pack's tab asks.
+      if updates then
+        updates.review(which, bang)
       else
-        updates.review(which)
+        cinch.update(which, { force = bang })
       end
     end,
     complete = function()

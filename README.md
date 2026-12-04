@@ -158,7 +158,7 @@ require('cinch').setup({
   -- each feature's options, under its name
   messages = { level = vim.log.levels.INFO, progress = true, history = 1000 },
   stats = { zero = 'process', persist = true, history = 50, profile = true }, -- zero: 'init' counts startup from `vim.g.start` (set `vim.g.start = vim.uv.hrtime()` on the first line of init.lua) instead of the OS process start; profile: time phases, loads, their steps and sourced files for the Profile view; 'functions' also times every Lua function
-  updates = { fresh = 300, every = 86400 }, -- seconds before opening the window checks again; a background check every `every` seconds (false: none)
+  updates = { fresh = 86400, every = 86400 }, -- seconds before opening the window checks again; a background check every `every` seconds (false: none)
   ui = {
     size = 0.75,                 -- share of the editor
     tall = 0.95,                 -- share of the editor's height after `-`
@@ -269,7 +269,7 @@ The **Plugins** view is the list, and the details pane beside it once you ask. T
 | `q`, `Q` | Close |
 | `<Esc>` | Hide the details pane, else let go of the selection, else close |
 
-Opening the window starts an update check when the last one is more than 5 minutes old.
+Opening the window starts an update check when the last check of every plugin, in any Neovim session, is more than a day old. Checks run in the background, 8 plugins at a time, and updates apply 4 at a time. An update you ask for during a check starts once the check's current fetches end.
 
 ### Questions
 
@@ -285,7 +285,7 @@ The core installs, loads and updates plugins on its own. Everything else is a fe
 | --- | --- |
 | `messages` | Takes over every message cinch sends and `vim.pack`'s output while cinch calls it. Progress updates in place. Every step cinch takes, notices, and git warnings go to the log. With the `ui` feature on, the window shows what this would echo |
 | `stats` | Counts, startup phases, load times, the Profile view's timings, `:Cinch stats`, and one summary per session in `stdpath('state')/cinch/stats.json` |
-| `updates` | `:Cinch check`, applying updates from the window, and a background check every `every` seconds that reports only what is pending |
+| `updates` | `:Cinch check`, applying updates from the window, and a background check every `every` seconds that reports only what is pending. What a check finds is kept in `stdpath('state')/cinch/updates.json`, which your sessions share |
 | `ui` | The window, the first start shown in it, and every message cinch has |
 
 stats asks the OS when Neovim started, so its startup time includes loading the binary, which `--startuptime` leaves out. On macOS with Neovim 0.13-dev it read 6 to 7.5 ms higher than `--startuptime` in the same run; other systems are unmeasured. Compare it with the `Embedded` section of a `--startuptime` file, the process that runs your config. The first section is the UI client, which finishes before any plugin loads.

@@ -175,7 +175,7 @@ end
 
 --- Where it comes from and lives, and what it is at: its url, its folder, the version
 --- you asked for, the commit on disk, whether an update waits, and its branches and
---- tags. Branches and tags are what vim.pack.get gave the last update check, and none
+--- tags. Branches and tags are what the last update check found, and none
 --- for a plugin installed since; a line with nothing to show is left out.
 ---@param c cinch.ui.Canvas
 ---@param p cinch.Plugin

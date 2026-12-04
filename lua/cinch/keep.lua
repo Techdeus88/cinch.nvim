@@ -5,6 +5,7 @@
 -- move to what it fetched, offline. The new code runs after a restart.
 
 local uv = vim.uv
+local git = require('cinch.git')
 local pack = require('cinch.pack')
 local spec = require('cinch.spec')
 
@@ -170,14 +171,6 @@ end
 ---@type fun(moved: table<string, string>, errs: table<string, string>)[] waiting for the update under way
 local waiting = {}
 
---- The commit checked out in `path`.
----@param path string
----@return string?
-local function head(path)
-  local r = vim.system({ 'git', 'rev-parse', 'HEAD' }, { cwd = path, text = true }):wait()
-  return r.code == 0 and vim.trim(r.stdout or '') or nil
-end
-
 --- Fetch each in the background, then move it to what it fetched, offline and in
 --- silence. `done` gets the ones that moved, each with its new commit, and the ones that
 --- failed, each with git's or vim.pack's message; one asked for while an update is under
@@ -190,7 +183,10 @@ function M.update(done)
   end
   local names = vim.tbl_keys(M.kept)
   local errs = {}
+  ---@type table<string, string> the commit each one behind moves to
+  local behind = {}
   local function finish(moved)
+    M.updating = false
     local cbs = waiting
     waiting = {}
     for _, cb in ipairs(cbs) do
@@ -201,48 +197,44 @@ function M.update(done)
     return finish({})
   end
   M.updating = true
-  local before = {}
-  for _, name in ipairs(names) do
-    before[name] = head(M.kept[name].path)
-  end
   local function apply()
+    local these = vim.tbl_keys(behind)
+    -- vim.pack holds Neovim while it works, so only when there is something new.
+    if #these == 0 then
+      return finish({})
+    end
     -- vim.pack takes one call at a time, and cinch's own add must have handed them over.
     if not pack.idle() then
       return vim.defer_fn(apply, 1000)
     end
-    local ok, err = pack.quiet(vim.pack.update, names, { force = true, offline = true })
+    local ok, err = pack.quiet(vim.pack.update, these, { force = true, offline = true })
     if not ok then
       errs['vim.pack'] = tostring(err)
     end
-    M.updating = false
     local moved = {}
-    for _, name in ipairs(names) do
-      local now = head(M.kept[name].path)
-      if now and now ~= before[name] then
-        moved[name] = now
-      end
-    end
-    finish(moved)
-  end
-  local left = #names
-  local function fetched(name, r)
-    if r.code ~= 0 then
-      errs[name] = vim.trim(r.stderr or '') ~= '' and vim.trim(r.stderr) or ('exit ' .. r.code)
-    end
-    left = left - 1
-    if left == 0 then
-      vim.schedule(apply)
-    end
-  end
-  for _, name in ipairs(names) do
-    local args = { 'git', 'fetch', '--quiet', '--tags', '--force', '--recurse-submodules=yes', 'origin' }
-    local ok, err = pcall(vim.system, args, { cwd = M.kept[name].path, text = true, timeout = 45000 }, function(r)
-      fetched(name, r)
+    git.each(these, #these, function(name, next)
+      git.look(M.kept[name].path, M.kept[name].version, function(look)
+        moved[name] = look.rev == behind[name] and look.rev or nil
+        next()
+      end)
+    end, function()
+      finish(moved)
     end)
-    if not ok then
-      fetched(name, { code = -1, stderr = tostring(err) })
-    end
   end
+  git.each(names, #names, function(name, next)
+    local k = M.kept[name]
+    git.fetch(k.path, function(r)
+      if r.code ~= 0 then
+        local err = vim.trim(r.stderr or '')
+        errs[name] = err ~= '' and err or ('exit ' .. r.code)
+        return next()
+      end
+      git.look(k.path, k.version, function(look)
+        behind[name] = look.rev ~= look.rev_to and look.rev_to or nil
+        next()
+      end)
+    end)
+  end, apply)
 end
 
 --- `:Cinch update cinch`: update cinch and its extensions now, as each full check does in
@@ -263,7 +255,7 @@ function M.update_now(confirm)
       -- Against the code running, not what this update moved: a check may have moved it first.
       local rev, newer
       for name, k in vim.spairs(M.kept) do
-        local now = head(k.path)
+        local now = head_file(k.path)
         if now and (moved[name] or (k.loaded and now ~= k.loaded)) then
           newer = newer or now
         end

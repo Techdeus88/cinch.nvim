@@ -30,6 +30,11 @@ local waiters = {}
 ---@type table<string, true> plugins whose build is running: one at a time each
 local running = {}
 
+-- A check's fetches and vim.pack's updates take turns: two fetches in one repo race for
+-- its refs, and vim.pack's loses quietly.
+M.fetching = 0 -- plugins a check is at now
+M.updating = 0 -- updates running, or waiting for those
+
 ---@param op 'add'|'update'|'del'|'get'
 ---@param names? string[]
 ---@param fn function
@@ -790,69 +795,140 @@ local function update_errors(from)
   return names
 end
 
+-- vim.pack holds Neovim while it updates. Four plugins hold it hardly longer than one.
+local batch = 4
+
+--- Applies an update and says how it ended. Offline it goes a batch at a time, so Neovim
+--- answers between them.
+---@param asked string[] the plugins it is about
+---@param names? string[] as given to M.update
+---@param all? string[] what vim.pack gets
+---@param opts vim.pack.keyset.update
+---@param done fun()
+---@return boolean ok, any err of the first call
+local function apply(asked, names, all, opts, done)
+  local start, logged = uv.hrtime(), log_size()
+  local updated, failed = {}, {}
+  local pending = opts.offline and all or nil
+  events.emit('Updating', { names = asked })
+
+  local function ended()
+    for _, name in ipairs(update_errors(logged)) do
+      if not vim.list_contains(failed, name) then
+        failed[#failed + 1] = name
+      end
+    end
+    local restart = vim.iter(updated):any(function(name)
+      local p = state.plugins[name]
+      return p ~= nil and p.state == 'loaded'
+    end)
+    local d = {
+      names = asked,
+      updated = updated,
+      failed = failed,
+      total = names and #names or #updated + #failed,
+      ms = (uv.hrtime() - start) / 1e6,
+      restart = restart,
+    }
+    events.emit('Updated', d)
+    events.report(require('cinch.ops').summary('update', d))
+    done()
+  end
+
+  ---@param from integer
+  local function step(from)
+    -- Between two batches another vim.pack call may have started.
+    if from > 1 and busy > 0 then
+      vim.defer_fn(function()
+        step(from)
+      end, 50)
+      return true
+    end
+    local last = from + batch - 1
+    local these = pending and vim.list_slice(pending, from, last) or all
+    local reached, ok, err = reaching('update', function()
+      return call('update', pending and these or names, vim.pack.update, these, opts)
+    end)
+    vim.list_extend(updated, reached)
+    if not ok then
+      -- Without names a plugin with nothing new is not a failure; with them, it is.
+      vim.list_extend(failed, names and missed(these or {}, reached) or {})
+      if pending then
+        events.report(('update failed: %s'):format(err), vim.log.levels.ERROR)
+      end
+    end
+    if pending and last < #pending then
+      if events.has('Progress') then
+        events.emit('Progress', { title = 'Applying updates', done = last, total = #pending, status = 'running' })
+      end
+      vim.defer_fn(function()
+        step(last + 1)
+      end, 10)
+    else
+      ended()
+    end
+    return ok, err
+  end
+  return step(1)
+end
+
 --- vim.pack.update through cinch, so the bus sees it. One that applies without the
 --- review tab is framed by Updating and Updated, and says how it ended; a review tab
---- and a restore from the lockfile are not.
+--- and a restore from the lockfile are not. While a check fetches or vim.pack works,
+--- it waits its turn without holding Neovim, and returns true.
 ---@param names? string[]
 ---@param opts? vim.pack.keyset.update
 ---@return boolean ok, any err
 function M.update(names, opts)
   opts = opts or {}
-  -- Every plugin vim.pack has, less what cinch keeps itself: no review tab or report
-  -- names those.
-  local all = names
-  local keep = package.loaded['cinch.keep']
-  if keep and next(keep.kept) then
-    if not all and synced and busy == 0 then
-      local ok, list = pcall(vim.pack.get, nil, { info = false })
-      all = ok and vim.tbl_map(function(d)
-        return d.spec.name
-      end, list) or nil
+  M.updating = M.updating + 1
+  local function done()
+    M.updating = M.updating - 1
+  end
+  local function run()
+    -- Every plugin vim.pack has, less what cinch keeps itself: no review tab or report
+    -- names those.
+    local all = names
+    local keep = package.loaded['cinch.keep']
+    if keep and next(keep.kept) then
+      if not all and synced and busy == 0 then
+        local ok, list = pcall(vim.pack.get, nil, { info = false })
+        all = ok and vim.tbl_map(function(d)
+          return d.spec.name
+        end, list) or nil
+      end
+      all = all and vim.tbl_filter(function(name)
+        return not kept(name)
+      end, all)
     end
-    all = all and vim.tbl_filter(function(name)
-      return not kept(name)
-    end, all)
+    if not opts.force or opts.target == 'lockfile' then
+      local ok, err = call('update', names, vim.pack.update, all, opts)
+      done()
+      return ok, err
+    end
+    local asked = names
+      or vim.tbl_map(
+        function(p)
+          return p.name
+        end,
+        vim.tbl_filter(function(p)
+          return p.path ~= nil
+        end, state.list)
+      )
+    return apply(asked, names, all, opts, done)
   end
-  if not opts.force or opts.target == 'lockfile' then
-    return call('update', names, vim.pack.update, all, opts)
+  if M.fetching == 0 and busy == 0 then
+    return run()
   end
-  local asked = names
-    or vim.tbl_map(
-      function(p)
-        return p.name
-      end,
-      vim.tbl_filter(function(p)
-        return p.path ~= nil
-      end, state.list)
-    )
-  local start = uv.hrtime()
-  events.emit('Updating', { names = asked })
-  local logged = log_size()
-  local updated, ok, res = reaching('update', function()
-    return call('update', names, vim.pack.update, all, opts)
-  end)
-  local restart = vim.iter(updated):any(function(name)
-    local p = state.plugins[name]
-    return p ~= nil and p.state == 'loaded'
-  end)
-  -- Without names a plugin with nothing new is not a failure; with them, it is.
-  local failed = (not ok and names) and missed(names, updated) or {}
-  for _, name in ipairs(ok and update_errors(logged) or {}) do
-    if not vim.list_contains(failed, name) then
-      failed[#failed + 1] = name
+  local function wait()
+    if M.fetching > 0 or busy > 0 then
+      vim.defer_fn(wait, 20)
+    else
+      run()
     end
   end
-  local d = {
-    names = asked,
-    updated = updated,
-    failed = failed,
-    total = names and #names or #updated + #failed,
-    ms = (uv.hrtime() - start) / 1e6,
-    restart = restart,
-  }
-  events.emit('Updated', d)
-  events.report(require('cinch.ops').summary('update', d))
-  return ok, res
+  wait()
+  return true
 end
 
 --- vim.pack.del through cinch. vim.pack fires PackChangedPre for every plugin

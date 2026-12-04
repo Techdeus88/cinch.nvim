@@ -28,8 +28,11 @@ H.after_startup(function()
   H.eq(pack.rev(alpha) ~= locked, true, 'n leaves it where it is')
   vim.cmd('Cinch restore')
   H.press('y')
-  alpha.rev = nil
-  H.eq(pack.rev(alpha), locked, 'y puts it back on the locked commit')
+  -- Opening the window started a check, which it waits for.
+  H.wait(function()
+    alpha.rev = nil
+    return pack.rev(alpha) == locked
+  end, 'y to put it back on the locked commit')
   vim.cmd('Cinch restore')
   H.eq({ asks(), H.noted('^nothing to restore$') }, { false, true }, 'then nothing has moved, and it says so')
 

@@ -408,7 +408,7 @@ The defaults: >lua
       stats = { zero = 'process', persist = true, history = 50, profile = true },
       -- fresh: seconds before opening the window checks again
       -- every: a background check every `every` seconds (false: none)
-      updates = { fresh = 300, every = 86400 },
+      updates = { fresh = 86400, every = 86400 },
       ui = {
         size = 0.75,           -- share of the editor
         tall = 0.95,           -- share of the editor's height after `-`
@@ -750,8 +750,10 @@ KEYS                                                              *cinch-keys*
   `<Esc>`             Hide the details pane, else let go of the selection,
                     else close.
 
-Opening the window starts an update check when the last one is more than
-5 minutes old.
+Opening the window starts an update check when the last check of every
+plugin, in any Neovim session, is more than a day old. Checks run in the
+background, 8 plugins at a time, and updates apply 4 at a time. An update you
+ask for during a check starts once the check's current fetches end.
 
 ------------------------------------------------------------------------------
 QUESTIONS                                                    *cinch-questions*
@@ -792,7 +794,9 @@ a feature under `lua/cinch/features/`, loaded by name from `features`.
 
 `updates`                                              *cinch-feature-updates*
     |:Cinch-check|, applying updates from the window, and a background check
-    every `every` seconds that reports only what is pending.
+    every `every` seconds that reports only what is pending. What a check
+    finds is kept in `stdpath('state')/cinch/updates.json`, which your
+    sessions share.
 
 `ui`                                                        *cinch-feature-ui*
     The window, the first start shown in it, and every message cinch has.
