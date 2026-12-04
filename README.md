@@ -80,6 +80,7 @@ cinch fields can sit at the top level, as above, or inside `data`, the way `vim.
 | `main` | The module whose `setup()` gets `opts`. cinch guesses it from the plugin's name, or takes the only module in its `lua/` folder |
 | `config` | `function(plugin, opts)`, run after the plugin loads, in place of `require(main).setup(opts)`. `config = true` calls `setup()` with no opts |
 | `after` | `function(plugin)`, run after `config` |
+| `replay` | `true` on a `later` plugin: the autocmds it adds also run for files already open. See [Files already open](#files-already-open) |
 | `module` | `false` keeps `require()` of this plugin's modules from loading it |
 
 Specs with the same `name` merge into one before the plugin loads, in the order cinch reads them, so you can declare a plugin in one file and adjust it in another. It works like `vim.tbl_deep_extend('force', ...)`: `opts` and other nested tables merge key by key, and when two specs set the same field the later one wins. A list counts as one value, so a later `keys`, `cmd`, `event` or `ft` replaces the earlier list. `deps` is the exception: every spec's dependencies are kept, because a dependency dropped from the list and with no trigger of its own would never load. `opts` functions are the exception. Tables and functions that take no `opts` argument build the base, in the order cinch reads them. Then functions that take `opts`, like `function(_, opts)`, run in order over that base, whichever file they are in. So `{ opts = function(_, opts) opts.b = 2 end }` in one file and `{ opts = { a = 1 } }` in a file read later give `{ a = 1, b = 2 }`, and a value such a function sets beats the same key from any table. A table a function returns merges in like any other, so nothing is dropped. To remove a key, a function sets it to `nil` on `opts` and returns nothing or that same `opts`. To add to a list, use a function that takes `opts`, since a later list replaces the earlier one.
@@ -195,6 +196,18 @@ cinch.now_if_args(function() vim.cmd.colorscheme('tokyonight') end)
 - `now_if_args(fn)` is `now` when Neovim starts with a file argument and `later` when it doesn't.
 
 An error in one of these functions is reported with the file and line where you defined it, and the others still run. Each one that runs is in the log.
+
+### Files already open
+
+A `later` plugin or function starts after the file you opened has had its events, so an autocmd it adds on `BufReadPost` first runs for the next file. Many plugins look for open files themselves. For one that doesn't, set `replay`:
+
+```lua
+{ 'owner/plugin', replay = true }
+
+cinch.later(function() require('my.linters') end, { replay = true })
+```
+
+Once it has loaded, each open file's `BufReadPre`, `BufReadPost` or `BufNewFile`, `FileType`, `BufWinEnter`, `BufEnter` and `LspAttach` run for the autocmds it added, and for no others. A plugin that already handles open files would do its work twice, so leave `replay` off there. A plugin with an `event` or `ft` trigger has that event replayed anyway.
 
 ### Timing your own functions
 
@@ -419,7 +432,7 @@ cinch.sync()              -- install what is missing, offer to clean, check for 
 cinch.ask({ verb, names, done }) -- a yes or no on the plugins' rows: `<Verb> <name> Yes (y) or No (n)`
 cinch.confirms()          -- whether `confirm` is on, so cinch asks before it installs or updates; deleting always asks
 cinch.now(fn)
-cinch.later(fn)
+cinch.later(fn, { replay = true }) -- replay: the autocmds it adds also run for files already open
 cinch.now_if_args(fn)
 cinch.time(name, fn)      -- fn, wrapped so each call is timed for the Profile view
 cinch.on(event, fn, { priority = 50, once = false })

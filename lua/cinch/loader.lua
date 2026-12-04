@@ -321,6 +321,7 @@ function M.load(p, reason, done)
   -- Before packadd, so a stub never shadows or deletes what the plugin defines.
   handler.disarm(p, true)
   pack.rev(p)
+  local catch_up = p.data.replay and p.when == 'later' and handler.catch_up()
 
   local t0 = uv.hrtime()
   local ok, err = pcall(packadd, p)
@@ -345,6 +346,9 @@ function M.load(p, reason, done)
   state.set(p, 'loaded', reason)
   -- Always emitted: it is also the `User CinchLoad` autocmd.
   events.emit('Load', { plugin = p, reason = reason, ms = { packadd = (t1 - t0) / 1e6, config = (t2 - t1) / 1e6 } })
+  if catch_up then
+    catch_up()
+  end
   done()
   return true
 end

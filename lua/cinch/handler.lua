@@ -201,6 +201,72 @@ end
 -- seen(event) before it loads, then replay(event, args, seen) runs only what it added.
 M.seen, M.replay = autocmd_ids, replay_event
 
+-- What an open file has been through, in the order Neovim fires them.
+local file_events = { 'BufReadPre', 'BufReadPost', 'BufNewFile', 'FileType', 'BufWinEnter', 'BufEnter', 'LspAttach' }
+
+---@return integer[]
+local function open_files()
+  return vim.tbl_filter(function(buf)
+    local name = api.nvim_buf_get_name(buf)
+    return api.nvim_buf_is_loaded(buf) and vim.bo[buf].buftype == '' and name ~= '' and vim.fn.isdirectory(name) == 0
+  end, api.nvim_list_bufs())
+end
+
+--- The events an open file has had. A hidden buffer gets its BufWinEnter and BufEnter
+--- for real once you show it, as one in another window gets its BufEnter.
+---@param buf integer
+---@return vim.api.keyset.create_autocmd.callback_args[]
+local function past_events(buf)
+  local name, ft = api.nvim_buf_get_name(buf), vim.bo[buf].filetype
+  local past = {}
+  local function had(event, match, data)
+    past[#past + 1] = { event = event, buf = buf, file = name, match = match, data = data }
+  end
+  if uv.fs_stat(name) then
+    had('BufReadPre', name)
+    had('BufReadPost', name)
+  else
+    had('BufNewFile', name)
+  end
+  if ft ~= '' then
+    had('FileType', ft)
+  end
+  if #vim.fn.win_findbuf(buf) > 0 then
+    had('BufWinEnter', name)
+  end
+  if buf == api.nvim_get_current_buf() then
+    had('BufEnter', name)
+  end
+  -- Not vim.lsp, which loads it: with no client yet, nothing has.
+  local lsp = package.loaded['vim.lsp']
+  for _, client in ipairs(lsp and lsp.get_clients({ bufnr = buf }) or {}) do
+    had('LspAttach', name, { client_id = client.id })
+  end
+  return past
+end
+
+--- Call before something loads late. The function it returns gives the autocmds added
+--- since the events that files already open have had.
+---@return fun()
+function M.catch_up()
+  local seen = {}
+  for _, event in ipairs(file_events) do
+    seen[event] = autocmd_ids(event)
+  end
+  return function()
+    for _, buf in ipairs(open_files()) do
+      for _, args in ipairs(past_events(buf)) do
+        -- An autocmd just replayed may have closed the file.
+        if api.nvim_buf_is_loaded(buf) then
+          in_buf(buf, function()
+            replay_event(args.event, args, seen[args.event])
+          end)
+        end
+      end
+    end
+  end
+end
+
 --- A plugin loaded after a buffer got its filetype may bring ftdetect scripts and
 --- ftplugin, indent and syntax files. Detect again if ftdetect scripts appeared, then
 --- run the runtime's own FileType groups for every buffer of that filetype.
@@ -802,7 +868,17 @@ end
 
 --- Run `fn` later: in the `later` queue once the UI is up, in turn with plugins.
 ---@param fn function
-function M.later(fn)
+---@param opts? { replay?: boolean } replay: the autocmds `fn` adds also run for files already open
+function M.later(fn, opts)
+  if opts and opts.replay then
+    local inner = fn
+    fn = function()
+      local catch_up = M.catch_up()
+      inner()
+      catch_up()
+    end
+    M.wraps[fn] = inner
+  end
   later_queue[#later_queue + 1] = fn
   if started and vim.v.vim_did_enter == 1 then
     start_drain()

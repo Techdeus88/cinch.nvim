@@ -14,6 +14,7 @@ CONTENTS                                              *cinch* *cinch-contents*
   5. Coming from lazy.nvim ............................... |cinch-lazy.nvim|
   6. Setup ............................................... |cinch-setup|
      Your own code on the same schedule .................. |cinch-schedule|
+     Files already open .................................. |cinch-replay|
      Timing your own functions ........................... |cinch-time|
   7. Commands ............................................ |cinch-commands|
   8. The window .......................................... |cinch-window|
@@ -238,6 +239,10 @@ FIELDS                                                     *cinch-spec-fields*
 `after`                                                    *cinch-spec-after*
     `function(plugin)`, run after `config`.
 
+`replay`                                                  *cinch-spec-replay*
+    `true` on a `later` plugin: the autocmds it adds also run for files
+    already open. See |cinch-replay|.
+
 `module`                                                  *cinch-spec-module*
     `false` keeps `require()` of this plugin's modules from loading it.
 
@@ -457,6 +462,24 @@ a plugin spec: options, keymaps, autocmds. >lua
 
 An error in one of these functions is reported with the file and line where
 you defined it, and the others still run. Each one that runs is in the log.
+
+------------------------------------------------------------------------------
+FILES ALREADY OPEN                                              *cinch-replay*
+
+A `later` plugin or function starts after the file you opened has had its
+events, so an autocmd it adds on |BufReadPost| first runs for the next file.
+Many plugins look for open files themselves. For one that doesn't, set
+`replay`: >lua
+
+    { 'owner/plugin', replay = true }
+
+    cinch.later(function() require('my.linters') end, { replay = true })
+<
+Once it has loaded, each open file's |BufReadPre|, |BufReadPost| or
+|BufNewFile|, |FileType|, |BufWinEnter|, |BufEnter| and |LspAttach| run for
+the autocmds it added, and for no others. A plugin that already handles open
+files would do its work twice, so leave `replay` off there. A plugin with an
+`event` or `ft` trigger has that event replayed anyway.
 
 ------------------------------------------------------------------------------
 TIMING YOUR OWN FUNCTIONS                                         *cinch-time*
@@ -1048,9 +1071,10 @@ cinch.confirms()                                            *cinch.confirms()*
     Deleting always asks.
 
 cinch.now({fn})                                                  *cinch.now()*
-cinch.later({fn})                                              *cinch.later()*
+cinch.later({fn}, {opts})                                      *cinch.later()*
 cinch.now_if_args({fn})                                  *cinch.now_if_args()*
-    Run your own code on cinch's schedule. See |cinch-schedule|.
+    Run your own code on cinch's schedule. See |cinch-schedule|. {opts} takes
+    `replay` (default false), see |cinch-replay|.
 
 cinch.time({name}, {fn})                                        *cinch.time()*
     {fn}, wrapped so each call is timed for the Profile view. See

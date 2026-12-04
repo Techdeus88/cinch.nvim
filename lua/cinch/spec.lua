@@ -28,6 +28,7 @@ local M = {}
 ---@field main? string module whose setup() gets opts; guessed from the name
 ---@field config? true|fun(p: cinch.Plugin, opts: table) replaces the default setup(opts) call
 ---@field after? fun(p: cinch.Plugin) after the plugin loaded and its config ran
+---@field replay? boolean a `later` plugin's autocmds also run for files already open
 ---@field module? boolean false: require() of its modules does not load it
 
 ---A vim.pack.Spec, with `[1]` in place of `src` and cinch fields at the top level if you like.
@@ -60,6 +61,7 @@ M.fields = {
   main = true,
   config = true,
   after = true,
+  replay = true,
   module = true,
 }
 ---@type table<string, true>
@@ -292,6 +294,9 @@ local function resolve_load(data, dep_only, notes)
     end
   elseif load ~= 'trigger' and triggered and not only_mappings(data) then
     notes[#notes + 1] = ('sets load = `%s`, so its triggers are ignored'):format(load)
+  end
+  if data.replay and load ~= 'later' and load ~= 'now_if_args' then
+    notes[#notes + 1] = ('sets `replay`, which only a `later` plugin uses, but its load is `%s`'):format(load)
   end
   local when = load
   if load == 'now_if_args' then
