@@ -152,7 +152,7 @@ function M.footer(width, s)
 end
 
 -- The keys the details pane's bottom border shows in the Plugins view.
-local hint_keys = { { 'c/C', 'Check' }, { 'u/U', 'Update' }, { 'd', 'Delete' }, { 's', 'Sync' } }
+local hint_keys = { { 'c/C', 'Check' }, { 'u/U', 'Update' }, { 'd', 'Delete' }, { 's', 'Sync' }, { '?', 'Help' } }
 
 --- Each key on its shade, then what it does.
 ---@return { [1]: string, [2]: string }[]

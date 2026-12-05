@@ -417,13 +417,16 @@ function M.make(w)
         if not u then
           return
         end
-        -- The selected plugins, or else all of them.
-        local names = next(ui.ctx.marked or {}) and in_specs(targets()) or nil
+        -- Never an empty list: C is the key that checks everything.
+        local names = in_specs(targets())
+        if #names == 0 then
+          return
+        end
         u.check(names, { notify = true })
         ui.ctx.marked = {}
         w.redraw()
       end,
-      'check for updates in the background: the selected plugins, or all',
+      'check the plugin, or the ones selected, for updates in the background',
     },
     {
       { 'C' },

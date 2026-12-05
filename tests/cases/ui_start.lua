@@ -43,7 +43,7 @@ H.after_startup(function()
       return ch[1]
     end, f)) or f
   end
-  H.eq(footer(), ' c/C  Check  u/U  Update  d  Delete  s  Sync ', 'its bottom border shows the keys')
+  H.eq(footer(), ' c/C  Check  u/U  Update  d  Delete  s  Sync  ?  Help ', 'its bottom border shows the keys')
   H.eq(api.nvim_win_get_config(w.pane).footer[1][2], 'CinchHintKey', 'each key on its shade')
   H.press('<Tab>')
   H.eq(footer() or '', '', 'only in the Plugins view')

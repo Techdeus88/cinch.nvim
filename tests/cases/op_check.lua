@@ -67,4 +67,20 @@ H.after_startup(function()
   vim.wait(1300)
   H.eq(H.footer():find('Checked', 1, true), nil, 'the ending goes after a moment')
   H.eq(lines()[3], ' ▾ Updates (1)', 'and the list starts, under its filters, with what it found')
+
+  -- c checks the plugin under the cursor alone; C checks every one.
+  local function checked(key)
+    counts = {}
+    H.press(key)
+    idle()
+    return counts
+  end
+  for l, line in ipairs(lines()) do
+    if line:find(' beta.nvim ', 1, true) then
+      vim.api.nvim_win_set_cursor(ui.windows().list, { l, 0 })
+    end
+  end
+  vim.api.nvim_exec_autocmds('CursorMoved', { buffer = vim.api.nvim_win_get_buf(ui.windows().list) })
+  H.eq(checked('c'), { 1 }, 'c checks one plugin')
+  H.eq(checked('C'), { 1, 2, 3 }, 'C checks all')
 end)
