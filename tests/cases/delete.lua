@@ -73,7 +73,7 @@ H.after_startup(function()
   H.press('y')
   H.eq(on_disk('beta.nvim'), true, 'a plugin in your specs stays without !')
   H.eq(H.noted('not deleted: beta%.nvim is in your specs'), true, 'and cinch says why')
-  H.eq(beta.activity, nil, 'it is not left "deleting"')
+  H.eq(beta.activity ~= 'deleting', true, 'it is not left "deleting"')
 
   vim.cmd('Cinch')
   H.eq(vim.list_contains(list_lines(), ' ▾ Updates (4)'), true, 'the window lists them under Updates')

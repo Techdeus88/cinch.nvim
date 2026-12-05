@@ -414,7 +414,8 @@ H.after_startup(function()
   local wide = parts(200)
   H.eq(
     { wide.CinchDir .. wide.CinchDirName, wide.CinchDirName, wide.CinchUrl },
-    { dir, 'alpha.nvim', 'file:///' },
+    -- On Windows the drive stands where the host would: file://C:/
+    { dir, 'alpha.nvim', H.plugin('alpha.nvim').src:match('^file://[^/]*/') },
     "the folder's name apart from its parents, the url's host from its path"
   )
   H.eq(wide.CinchUrl .. wide.CinchUrlPath, H.plugin('alpha.nvim').src, 'the whole url')

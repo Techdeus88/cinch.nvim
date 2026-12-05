@@ -232,7 +232,11 @@ H.after_startup(function()
       return l:find(' ' .. vim.pesc(name) .. ' ') ~= nil
     end) or ''
   end
-  H.eq(row_of('gamma'):find('build failed: exit 3', 1, true) ~= nil, true, 'its row says the build failed')
+  H.eq(
+    row_of('gamma'):find('build failed: exit 3', 1, true) ~= nil,
+    true,
+    'its row says the build failed: ' .. row_of('gamma')
+  )
   vim.g.hold = true
   require('cinch').build({ 'floaty' })
   H.eq(

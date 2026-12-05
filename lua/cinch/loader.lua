@@ -117,7 +117,8 @@ end
 ---@param path string
 ---@return string
 local function real(path)
-  return uv.fs_realpath(path) or vim.fs.normalize(path)
+  -- Normalized after: on Windows fs_realpath gives backslashes.
+  return vim.fs.normalize(uv.fs_realpath(path) or path)
 end
 
 --- Source the plugin's after/plugin/ files, skipping those in `done`.

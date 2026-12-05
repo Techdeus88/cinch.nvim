@@ -17,8 +17,9 @@ require('cinch').setup({
 
 H.after_startup(function()
   local sourced = {}
+  local dir = vim.fs.normalize(vim.env.VIMRUNTIME) .. '/plugin/'
   for _, s in ipairs(vim.fn.getscriptinfo()) do
-    if vim.startswith(s.name, vim.env.VIMRUNTIME .. '/plugin/') then
+    if vim.startswith(vim.fs.normalize(s.name), dir) then
       sourced[vim.fn.fnamemodify(s.name, ':t:r')] = true
     end
   end

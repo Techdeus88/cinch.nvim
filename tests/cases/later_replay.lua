@@ -40,7 +40,10 @@ vim.api.nvim_create_autocmd('VimEnter', {
   callback = function()
     vim.cmd('filetype on')
     vim.cmd.edit()
-    vim.fn.bufload(vim.fn.bufadd(path('hidden.lua')))
+    local hidden = vim.fn.bufadd(path('hidden.lua'))
+    vim.fn.bufload(hidden)
+    -- Neovim 0.12 detects no filetype for a buffer loaded from a callback.
+    vim.bo[hidden].filetype = 'lua'
     vim.fn.bufload(vim.fn.bufadd(path('new.lua')))
     listen('early')
   end,
