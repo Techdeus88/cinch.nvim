@@ -175,6 +175,44 @@ local function sourced(path)
   return false
 end
 
+--- What :packadd does, for a local plugin, whose folder is in no pack directory. With
+--- `bang`, only the runtimepath: Neovim's startup pass sources the rest.
+---@param p cinch.Plugin
+---@param bang boolean
+local function add_dir(p, bang)
+  if not on_rtp(p.path) then
+    vim.opt.rtp:prepend(p.path)
+  end
+  local after = p.path .. '/after'
+  if uv.fs_stat(after) and not on_rtp(after) then
+    vim.opt.rtp:append(after)
+  end
+  if bang then
+    return
+  end
+  local function source(pattern)
+    for _, f in ipairs(vim.fn.glob(p.path .. pattern, false, true)) do
+      vim.cmd.source({ f, magic = { file = false } })
+    end
+  end
+  source('/plugin/**/*.vim')
+  source('/plugin/**/*.lua')
+  if vim.g.did_load_filetypes then
+    vim.cmd('augroup filetypedetect')
+    source('/ftdetect/*.{vim,lua}')
+    vim.cmd('augroup END')
+  end
+end
+
+---@param p cinch.Plugin
+---@param bang boolean
+local function add(p, bang)
+  if p.dir then
+    return add_dir(p, bang)
+  end
+  vim.cmd.packadd({ vim.fn.escape(p.name, ' '), bang = bang, magic = { file = false } })
+end
+
 ---@param p cinch.Plugin
 local function packadd(p)
   -- Already on the runtimepath, put there by your init.lua: cinch itself, say, or a
@@ -183,14 +221,13 @@ local function packadd(p)
   if p.path and on_rtp(p.path) and (not pack.borrowed[p.path] or sourced(p.path)) then
     return
   end
-  local name = vim.fn.escape(p.name, ' ')
   -- While init.lua runs, Neovim's load-plugins step sources plugin/ and
   -- after/plugin/ later, in normal startup order; :packadd! only adds the path.
   if vim.v.vim_did_init == 0 then
-    vim.cmd.packadd({ name, bang = true, magic = { file = false } })
+    add(p, true)
     return
   end
-  vim.cmd.packadd({ name, magic = { file = false } })
+  add(p, false)
   if vim.v.vim_did_enter == 0 then
     if #late == 0 then
       api.nvim_create_autocmd('VimEnter', { once = true, callback = source_late })

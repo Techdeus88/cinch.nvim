@@ -227,7 +227,7 @@ function M.check(names, opts)
     require('cinch.keep').update()
   end
   local plugins = vim.tbl_filter(function(p)
-    return p.path ~= nil and (not names or vim.list_contains(names, p.name))
+    return p.path ~= nil and not p.dir and (not names or vim.list_contains(names, p.name))
   end, state.list)
   M.checking, M.failed, found, timeouts, started = true, {}, {}, 0, uv.hrtime()
   events.emit('Checking', {

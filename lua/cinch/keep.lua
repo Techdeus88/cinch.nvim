@@ -21,6 +21,18 @@ local M = {}
 ---@type table<string, cinch.Kept> by name
 M.kept = {}
 
+-- What cinch itself follows when nothing pins it: releases, never a branch.
+M.releases = vim.version.range('1.*')
+
+---@param k cinch.Kept
+---@return string|vim.VersionRange?
+local function pin(k)
+  if k.version == nil and k.self then
+    return M.releases
+  end
+  return k.version
+end
+
 --- A background update is under way.
 M.updating = false
 
@@ -68,9 +80,9 @@ end
 
 --- Keep the repo at `dir`, when it is in vim.pack's folder: a checkout anywhere else is yours.
 ---@param dir string
----@param pin? table `version`, `tag`, `branch` or `commit`, as a spec pins
+---@param opts? table `version`, `tag`, `branch` or `commit`, as a spec pins
 ---@param own? boolean cinch itself
-local function add(dir, pin, own)
+local function add(dir, opts, own)
   if vim.fs.dirname(real(dir)) ~= real(pack.dir) then
     return
   end
@@ -79,7 +91,7 @@ local function add(dir, pin, own)
     return
   end
   local name = vim.fs.basename(dir)
-  local s = spec.normalize(vim.tbl_extend('force', pin or {}, { src = src }))
+  local s = spec.normalize(vim.tbl_extend('force', opts or {}, { src = src }))
   M.kept[name] = {
     src = src,
     path = vim.fs.joinpath(pack.dir, name),
@@ -163,7 +175,7 @@ end
 function M.specs()
   local out = {}
   for name, k in vim.spairs(M.kept) do
-    out[#out + 1] = { src = k.src, name = name, version = k.version }
+    out[#out + 1] = { src = k.src, name = name, version = pin(k) }
   end
   return out
 end
@@ -213,7 +225,7 @@ function M.update(done)
     end
     local moved = {}
     git.each(these, #these, function(name, next)
-      git.look(M.kept[name].path, M.kept[name].version, function(look)
+      git.look(M.kept[name].path, pin(M.kept[name]), function(look)
         moved[name] = look.rev == behind[name] and look.rev or nil
         next()
       end)
@@ -229,9 +241,19 @@ function M.update(done)
         errs[name] = err ~= '' and err or ('exit ' .. r.code)
         return next()
       end
-      git.look(k.path, k.version, function(look)
+      git.look(k.path, pin(k), function(look)
         behind[name] = look.rev ~= look.rev_to and look.rev_to or nil
-        next()
+        if not behind[name] or not (k.self and k.version == nil) then
+          return next()
+        end
+        -- The newest release can be older than what is checked out, as on a fresh
+        -- clone of the default branch: never move back on your behalf.
+        git.run({ 'merge-base', '--is-ancestor', behind[name], 'HEAD' }, k.path, function(a)
+          if a.code == 0 then
+            behind[name] = nil
+          end
+          next()
+        end)
       end)
     end)
   end, apply)

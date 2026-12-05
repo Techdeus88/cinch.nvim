@@ -22,6 +22,7 @@ local M = {}
 ---@class cinch.Plugin
 ---@field name string
 ---@field src string
+---@field dir? string a local plugin's folder: vim.pack never installs, updates or deletes it
 ---@field version? string|vim.VersionRange
 ---@field spec vim.pack.Spec as declared
 ---@field dep_only? boolean only seen as another plugin's dependency so far

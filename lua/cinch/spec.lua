@@ -30,6 +30,8 @@ local M = {}
 ---@field after? fun(p: cinch.Plugin) after the plugin loaded and its config ran
 ---@field replay? boolean a `later` plugin's autocmds also run for files already open
 ---@field module? boolean false: require() of its modules does not load it
+---@field dir? string a local folder to load from, which vim.pack never touches
+---@field dev? boolean `dir` is the folder named like the plugin under setup()'s `dev`
 
 ---A vim.pack.Spec, with `[1]` in place of `src` and cinch fields at the top level if you like.
 ---@class cinch.Spec: vim.pack.Spec, cinch.Data
@@ -63,12 +65,17 @@ M.fields = {
   after = true,
   replay = true,
   module = true,
+  dir = true,
+  dev = true,
 }
 ---@type table<string, true>
 M.triggers = { event = true, ft = true, cmd = true, keys = true }
 
 ---@type string[] spec files that failed to load this session: their plugins look like strays on disk
 M.broken = {}
+
+-- Where `dev = true` plugins live: setup()'s `dev`.
+M.dev_dir = '~/projects'
 for k in pairs(M.triggers) do
   M.fields[k] = true
 end
@@ -213,6 +220,11 @@ function M.normalize(s)
   if s.src == nil and type(s[1]) == 'string' then
     s.src, s[1] = expand(s[1]), nil
   end
+  -- A local plugin needs no other source: its folder names it.
+  local dir = s.dir or type(s.data) == 'table' and s.data.dir
+  if s.src == nil and type(dir) == 'string' then
+    s.src = vim.fs.normalize(dir)
+  end
   if type(s.src) == 'string' and s.src ~= '' then
     return s, hoist(s)
   end
@@ -315,6 +327,11 @@ local function fill(p, spec, origin, dep_only, notes)
   -- A copy: resolve_load() rewrites `event`, and a later merge needs it as you wrote it.
   p.spec, p.data, p.origin = spec, shallow(spec.data), origin
   p.src, p.version = spec.src, spec.version
+  local dir = p.data.dir
+  if not dir and p.data.dev then
+    dir = vim.fs.joinpath(M.dev_dir, p.name)
+  end
+  p.dir = dir and vim.fs.normalize(vim.fs.abspath(dir)) or nil
   p.dep_only = dep_only or nil
   local very_lazy
   p.load, p.when, very_lazy = resolve_load(p.data, dep_only, notes)
@@ -574,7 +591,10 @@ end
 ---@param value any
 ---@return boolean
 local function is_single(value)
-  return type(value) == 'string' or value.src ~= nil or (type(value[1]) == 'string' and value[2] == nil)
+  return type(value) == 'string'
+    or value.src ~= nil
+    or value.dir ~= nil
+    or (type(value[1]) == 'string' and value[2] == nil)
 end
 
 ---@param out cinch.Entry[]

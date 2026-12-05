@@ -104,7 +104,13 @@ H.after_startup(function()
   end
   settled()
   local before = vim.pack.get({ 'cinch.nvim' }, { info = false })[1].rev
+  H.commit(origin, 'feat: not released yet')
+  u.check()
+  settled()
+  vim.wait(50)
+  H.eq(vim.pack.get({ 'cinch.nvim' }, { info = false })[1].rev, before, 'only a release moves it')
   H.commit(origin, 'feat: newer cinch')
+  H.sh({ 'git', 'tag', 'v1.1.0' }, origin)
   local messages = #logged()
   from_pack = {}
   u.check()
@@ -132,6 +138,7 @@ H.after_startup(function()
     return w.footer and vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(w.footer), 0, 1, false)[1] or ''
   end
   H.commit(origin, 'feat: newest cinch')
+  H.sh({ 'git', 'tag', 'v1.2.0' }, origin)
   before = vim.pack.get({ 'cinch.nvim' }, { info = false })[1].rev
   keep.update_now(true)
   H.eq(footer():find('Update cinch Yes (y) or No (n)', 1, true) ~= nil, true, 'the footer asks, as a row would')
@@ -144,6 +151,14 @@ H.after_startup(function()
   local now = vim.pack.get({ 'cinch.nvim' }, { info = false })[1].rev
   H.eq(now ~= before, true, 'confirm = false: it updates at once')
   H.eq(H.noted('cinch updated to ' .. now:sub(1, 7) .. ' · restart to use it'), true, 'and says to what')
+
+  -- Checked out past the newest release, as a fresh clone of main is: it stays.
+  H.commit(dir, 'feat: ahead of the release')
+  local ahead = H.sh({ 'git', 'rev-parse', 'HEAD' }, dir)
+  u.check()
+  settled()
+  vim.wait(50)
+  H.eq(H.sh({ 'git', 'rev-parse', 'HEAD' }, dir), ahead, 'never back to an older release')
 
   -- A fetch that fails says so, with git's message, rather than up to date.
   local url = vim.trim(vim.fn.system({ 'git', '-C', dir, 'remote', 'get-url', 'origin' }))

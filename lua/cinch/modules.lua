@@ -19,7 +19,7 @@ local warned = {}
 ---@param p cinch.Plugin
 ---@return string
 local function dir_of(p)
-  return p.path or vim.fs.joinpath(pack.dir, p.name)
+  return p.path or pack.path_of(p)
 end
 
 ---@param p cinch.Plugin

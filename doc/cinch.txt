@@ -103,12 +103,12 @@ runs after a restart. To update it now instead, run |:Cinch-update-cinch|.
 It never deletes itself, and `:Cinch update` with no names and
 `:Cinch clean` leave it out.
 
-It follows its default branch. To stay on a tag or follow another branch,
-give `self` the pin a spec takes: >lua
+It follows releases, the newest `1.x` tag, and never moves back to an older
+one, so a checkout ahead of it waits for the next release. To stay on a tag or
+follow a branch, give `self` the pin a spec takes: >lua
 
     self = { tag = 'v1.0.0' }
-    self = { version = vim.version.range('1.*') }
-    self = { branch = 'dev' }
+    self = { branch = 'main' }
 <
 Listing it in your specs changes only its pin, and only when `self` gives
 none. `self = false` in |cinch.setup()| turns this off, and a checkout
@@ -246,6 +246,21 @@ FIELDS                                                     *cinch-spec-fields*
 `module`                                                  *cinch-spec-module*
     `false` keeps `require()` of this plugin's modules from loading it.
 
+`dir`                                                         *cinch-spec-dir*
+    A local folder to load the plugin from: >lua
+
+        { dir = '~/code/mine.nvim' }
+<
+    A plugin with `dir` or `dev = true` loads from your folder as it is.
+    `vim.pack` never gets it, so it is not installed, updated, checked,
+    deleted or written to the lockfile. Everything else works: triggers,
+    `require()`, `opts`, `config` and `deps`. Its `build` runs only when you
+    ask, with `b` or `:Cinch build`. cinch writes no help tags for it.
+
+`dev`                                                         *cinch-spec-dev*
+    `true`: `dir` is the folder named like the plugin under setup's `dev`,
+    `~/projects` by default.
+
 A field cinch does not know gets a warning naming the spec file, and is
 ignored.
 
@@ -370,8 +385,9 @@ you the commits you had, and from then on `nvim-pack-lock.json` is the only
 lockfile: delete `lazy-lock.json` whenever you like.
 
 A plugin with no trigger and no `lazy` loads `later`, where lazy.nvim loads
-it during startup. `import`, `optional`, `opts_extend`, `specs`, `priority`,
-`dir` and `dev` are not supported, and each gets the unknown-field warning.
+it during startup. `import`, `optional`, `opts_extend`, `specs`, `priority`
+and a `dev` setup table are not supported, and each gets the unknown-field
+warning.
 Nor are luarocks dependencies: a plugin's rockspec is not read.
 
 ==============================================================================
@@ -396,8 +412,10 @@ The defaults: >lua
       module = true,
       -- the name of the user command: 'Pack' gives :Pack update
       cmd_prefix = 'Cinch',
-      -- keep cinch itself up to date, in silence; a table pins it
+      -- keep cinch itself on its newest release, in silence; a table pins it
       self = true,
+      -- where `dev = true` plugins live
+      dev = '~/projects',
       features = { 'messages', 'stats', 'updates', 'ui' },
       -- extensions to load before any spec is read, each with its options
       extensions = {},

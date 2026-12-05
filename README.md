@@ -2,6 +2,9 @@
 
 A plugin manager for Neovim, built on `vim.pack`.
 
+<!-- TODO: replace with a screenshot or short recording of the cinch window. -->
+_Screenshot coming soon._
+
 `vim.pack` owns the disk: installing, the lockfile, updating and deleting. cinch owns the session. It decides when each plugin loads, runs builds, measures what everything costs, and shows it all in one window. Every spec is a `vim.pack.Spec`, so anything you write for cinch also works with `vim.pack.add`.
 
 - **Four ways to load.** `now` loads during startup. `later` loads once the UI is up, a few plugins per tick. `now_if_args` is `now` when Neovim starts with a file and `later` when it doesn't. `trigger` loads on an event, a filetype, a command or a key.
@@ -38,7 +41,7 @@ require('cinch').setup({ confirm = false })
 
 cinch is cloned with `git` rather than installed with `vim.pack.add` for one reason. The first `vim.pack.add` of a session reads your lockfile and installs every plugin it lists that is missing on disk. That call should be cinch's, so the install carries your `confirm` setting and cinch shows its progress.
 
-cinch keeps itself up to date without telling you. Living in `vim.pack`'s folder, where the clone above puts it, it hands itself to `vim.pack` along with your plugins, from that folder's `origin` remote, so your lockfile tracks it. It isn't one of your plugins: no list, count, load order or stat includes it. Each full update check also fetches it in the background, then moves it to what came, with nothing shown and nothing asked. The new code runs after a restart. To update it now instead, run `:Cinch update cinch`: the footer asks `Update cinch Yes (y) or No (n)`, unless you add `!` or have `confirm = false`, then says `cinch updated to a1b2c3d · restart to use it`, or `cinch is up to date`. Its extensions come along. It never deletes itself, and `:Cinch update` with no names and `:Cinch clean` leave it out. It follows its default branch. To stay on a tag or follow another branch, give `self` the pin a spec takes: `self = { tag = 'v1.0.0' }`, `{ version = vim.version.range('1.*') }` or `{ branch = 'dev' }`. Listing it in your specs changes only its pin, and only when `self` gives none. `self = false` in setup turns this off, and a checkout anywhere else, such as one you develop in, is left alone.
+cinch keeps itself up to date without telling you. Living in `vim.pack`'s folder, where the clone above puts it, it hands itself to `vim.pack` along with your plugins, from that folder's `origin` remote, so your lockfile tracks it. It isn't one of your plugins: no list, count, load order or stat includes it. Each full update check also fetches it in the background, then moves it to what came, with nothing shown and nothing asked. The new code runs after a restart. To update it now instead, run `:Cinch update cinch`: the footer asks `Update cinch Yes (y) or No (n)`, unless you add `!` or have `confirm = false`, then says `cinch updated to a1b2c3d · restart to use it`, or `cinch is up to date`. Its extensions come along. It never deletes itself, and `:Cinch update` with no names and `:Cinch clean` leave it out. It follows releases, the newest `1.x` tag, and never moves back to an older one, so a checkout ahead of it waits for the next release. To stay on a tag or follow a branch, give `self` the pin a spec takes: `self = { tag = 'v1.0.0' }` or `{ branch = 'main' }`. Listing it in your specs changes only its pin, and only when `self` gives none. `self = false` in setup turns this off, and a checkout anywhere else, such as one you develop in, is left alone.
 
 ## Specs
 
@@ -82,6 +85,8 @@ cinch fields can sit at the top level, as above, or inside `data`, the way `vim.
 | `after` | `function(plugin)`, run after `config` |
 | `replay` | `true` on a `later` plugin: the autocmds it adds also run for files already open. See [Files already open](#files-already-open) |
 | `module` | `false` keeps `require()` of this plugin's modules from loading it |
+| `dir` | A local folder to load the plugin from, as in `{ dir = '~/code/mine.nvim' }`. See [Local plugins](#local-plugins) |
+| `dev` | `true`: `dir` is the folder named like the plugin under setup's `dev`, `~/projects` by default |
 
 Specs with the same `name` merge into one before the plugin loads, in the order cinch reads them, so you can declare a plugin in one file and adjust it in another. It works like `vim.tbl_deep_extend('force', ...)`: `opts` and other nested tables merge key by key, and when two specs set the same field the later one wins. A list counts as one value, so a later `keys`, `cmd`, `event` or `ft` replaces the earlier list. `deps` is the exception: every spec's dependencies are kept, because a dependency dropped from the list and with no trigger of its own would never load. `opts` functions are the exception. Tables and functions that take no `opts` argument build the base, in the order cinch reads them. Then functions that take `opts`, like `function(_, opts)`, run in order over that base, whichever file they are in. So `{ opts = function(_, opts) opts.b = 2 end }` in one file and `{ opts = { a = 1 } }` in a file read later give `{ a = 1, b = 2 }`, and a value such a function sets beats the same key from any table. A table a function returns merges in like any other, so nothing is dropped. To remove a key, a function sets it to `nil` on `opts` and returns nothing or that same `opts`. To add to a list, use a function that takes `opts`, since a later list replaces the earlier one.
 
@@ -124,9 +129,13 @@ When plugins are missing, cinch doesn't install them while `init.lua` runs, beca
 
 While the batch installs, the keys you press are held until it's done: `vim.pack.add` waits for git, and so does Neovim's input.
 
+### Local plugins
+
+A plugin with `dir` or `dev = true` loads from your folder as it is. `vim.pack` never gets it, so it is not installed, updated, checked, deleted or written to the lockfile. Everything else works: triggers, `require()`, `opts`, `config` and `deps`. Its `build` runs only when you ask, with `b` or `:Cinch build`. cinch writes no help tags for it.
+
 ## Coming from lazy.nvim
 
-Your spec files work as they are. cinch reads `lua/plugins/` the way lazy.nvim does, and these mean the same thing: `dependencies`, `event` with `VeryLazy`, `ft`, `cmd`, `keys`, `init`, `opts`, `main`, `config`, `build`, `enabled`, `cond`, `commit`, `tag`, `branch` and `version`.
+Your spec files work as they are. cinch reads `lua/plugins/` the way lazy.nvim does, and these mean the same thing: `dependencies`, `event` with `VeryLazy`, `ft`, `cmd`, `keys`, `init`, `opts`, `main`, `config`, `build`, `enabled`, `cond`, `commit`, `tag`, `branch`, `version`, `dir` and `dev = true`.
 
 | lazy.nvim | In cinch |
 | --- | --- |
@@ -138,7 +147,7 @@ Your spec files work as they are. cinch reads `lua/plugins/` the way lazy.nvim d
 
 cinch reads `lazy-lock.json` from your config folder, and only before the first `vim.pack` call of a session. Each plugin your specs list that is neither on disk nor in `vim.pack`'s lockfile gets its commit written there, and `vim.pack` installs from it. So the first start after you switch gives you the commits you had, and from then on `nvim-pack-lock.json` is the only lockfile: delete `lazy-lock.json` whenever you like.
 
-A plugin with no trigger and no `lazy` loads `later`, where lazy.nvim loads it during startup. `import`, `optional`, `opts_extend`, `specs`, `priority`, `dir` and `dev` are not supported, and each gets the unknown-field warning. Nor are luarocks dependencies: a plugin's rockspec is not read.
+A plugin with no trigger and no `lazy` loads `later`, where lazy.nvim loads it during startup. `import`, `optional`, `opts_extend`, `specs`, `priority` and a `dev` setup table are not supported, and each gets the unknown-field warning. Nor are luarocks dependencies: a plugin's rockspec is not read.
 
 ## Setup
 
@@ -152,7 +161,8 @@ require('cinch').setup({
   disable_runtime = {},          -- Neovim's own plugins not to load: { 'netrwPlugin', 'gzip', 'tutor' }
   module = true,                 -- require() of a plugin's module loads the plugin
   cmd_prefix = 'Cinch',          -- the name of the user command: 'Pack' gives :Pack update
-  self = true,                   -- keep cinch itself up to date, in silence; a table pins it: { tag = 'v1.0.0' }
+  self = true,                   -- keep cinch itself on its newest release, in silence; a table pins it: { tag = 'v1.0.0' }
+  dev = '~/projects',            -- where `dev = true` plugins live
   features = { 'messages', 'stats', 'updates', 'ui' },
   extensions = {},               -- extensions to load before any spec is read, each with its options
 

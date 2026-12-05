@@ -65,6 +65,13 @@ local function call(op, names, fn, ...)
   return ok, res
 end
 
+--- Where a plugin is, or will be once installed.
+---@param p cinch.Plugin
+---@return string
+function M.path_of(p)
+  return p.dir or vim.fs.joinpath(M.dir, p.name)
+end
+
 --- Whether cinch keeps `name` itself: cinch or one of its extensions.
 ---@param name string
 ---@return boolean
@@ -227,7 +234,8 @@ function M.import_lazy_lock(plugins)
     local l = lazy[p.name]
     local commit = type(l) == 'table' and l.commit
     if
-      type(commit) == 'string'
+      not p.dir
+      and type(commit) == 'string'
       and commit:find('^%x+$')
       and lock.plugins[p.name] == nil
       and not uv.fs_stat(vim.fs.joinpath(M.dir, p.name))
@@ -671,10 +679,15 @@ end
 function M.add(plugins, confirm)
   -- Only vim.pack's own fields: it deep-copies every spec, and `data` holds functions.
   local specs, names = {}, {}
-  for i, p in ipairs(plugins) do
-    -- With its cinch fields in `data`, so vim.pack.get() and PackChanged carry them too.
-    specs[i] = { src = p.src, name = p.name, version = p.version, data = M.portable(p.data) }
-    names[i] = p.name
+  for _, p in ipairs(plugins) do
+    if p.dir then
+      local stat = uv.fs_stat(p.dir)
+      p.path = stat and stat.type == 'directory' and p.dir or nil
+    else
+      -- With its cinch fields in `data`, so vim.pack.get() and PackChanged carry them too.
+      specs[#specs + 1] = { src = p.src, name = p.name, version = p.version, data = M.portable(p.data) }
+      names[#names + 1] = p.name
+    end
   end
   -- cinch and its extensions go with the first: vim.pack then tracks them, unannounced.
   local keep = not synced and package.loaded['cinch.keep']
@@ -711,7 +724,7 @@ function M.add(plugins, confirm)
   for _, p in ipairs(plugins) do
     state.activity(p, nil)
     -- vim.pack skips the load callback for a plugin it already added this session.
-    if not p.path then
+    if not p.path and not p.dir then
       local path = vim.fs.joinpath(M.dir, p.name)
       p.path = uv.fs_stat(path) and path or nil
     end
@@ -912,7 +925,7 @@ function M.update(names, opts)
           return p.name
         end,
         vim.tbl_filter(function(p)
-          return p.path ~= nil
+          return p.path ~= nil and not p.dir
         end, state.list)
       )
     return apply(asked, names, all, opts, done)
@@ -1048,6 +1061,15 @@ end
 
 -- The only PackChangedPre and PackChanged handlers --------------------------
 
+--- The record vim.pack's change is about. A clone left from before a plugin became
+--- local is not that plugin.
+---@param name string
+---@return cinch.Plugin?
+local function record(name)
+  local p = state.plugins[name]
+  return p and not p.dir and p or nil
+end
+
 local group = api.nvim_create_augroup('cinch_pack', { clear = true })
 local activities = { install = 'installing', update = 'updating', delete = 'deleting' }
 
@@ -1065,7 +1087,7 @@ api.nvim_create_autocmd('PackChangedPre', {
     if kept(d.spec.name) then
       return
     end
-    local p = state.plugins[d.spec.name]
+    local p = record(d.spec.name)
     if p then
       state.activity(p, activities[d.kind])
     end
@@ -1091,7 +1113,7 @@ api.nvim_create_autocmd('PackChanged', {
     if kept(d.spec.name) then
       return
     end
-    local p = state.plugins[d.spec.name]
+    local p = record(d.spec.name)
     if p then
       state.activity(p, nil)
       -- The commit changed or the plugin is gone, so the one read before is stale.

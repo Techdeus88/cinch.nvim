@@ -181,7 +181,7 @@ end
 ---@param p cinch.Plugin
 local function pane_where(c, p)
   kv_url(c, p.src)
-  local path = p.path or vim.fs.joinpath(require('cinch.pack').dir, p.name)
+  local path = p.path or require('cinch.pack').path_of(p)
   if vim.uv.fs_stat(path) then
     kv_path(c, 'Path', vim.fn.fnamemodify(path, ':~'))
   end
