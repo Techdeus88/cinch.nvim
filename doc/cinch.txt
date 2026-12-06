@@ -203,9 +203,14 @@ FIELDS                                                     *cinch-spec-fields*
     `dependencies` works too.
 
 `enabled`, `cond`                                        *cinch-spec-enabled*
-    `false`, or a function returning `false`, turns the plugin off: it is not
-    installed and never loads. A function that raises leaves the plugin on,
-    with a warning.
+    `enabled = false`, or a function returning `false`, turns the plugin off:
+    it is not installed and never loads.
+    `cond = false`, or a function returning `false`, turns it off for this
+    session only, as in lazy.nvim: it still installs, asked about like any
+    missing plugin, and stays on disk with its dependencies, but never loads.
+    Use it for plugins you only want in some places, such as
+    `cond = not vim.g.vscode`. For either, a function that raises leaves the
+    plugin on, with a warning.
 
 `init`                                                      *cinch-spec-init*
     `function(plugin)`, run at every startup before the plugin loads.

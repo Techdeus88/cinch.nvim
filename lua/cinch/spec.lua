@@ -15,7 +15,7 @@ local M = {}
 
 ---@class cinch.Data
 ---@field enabled? boolean|fun(p: cinch.Plugin): boolean false: not installed, never loaded
----@field cond? boolean|fun(p: cinch.Plugin): boolean same as enabled; both exist for lazy.nvim specs
+---@field cond? boolean|fun(p: cinch.Plugin): boolean false: installed and kept on disk, never loaded this session
 ---@field load? cinch.Load default: 'trigger' with a trigger, else 'later'
 ---@field deps? (string|cinch.Spec)[] a name like 'plenary.nvim' refers to another spec
 ---@field event? string|string[] "Event" or "Event pattern"; 'VeryLazy' means later, or a deadline beside others

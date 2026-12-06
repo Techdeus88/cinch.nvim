@@ -485,6 +485,34 @@ local function with_dependents(wait, install)
   end, install)
 end
 
+--- The plugins `cond` turned off, with the dependencies only they need, however deep:
+--- as in lazy.nvim, these install and stay on disk, but never load this session.
+--- `enabled = false` is the one that keeps a plugin off disk.
+---@param off cinch.Plugin[]
+---@return cinch.Plugin[]
+local function off_but_on_disk(off)
+  local res, seen = {}, {}
+  local queue = vim.tbl_filter(function(p)
+    return p.state == 'disabled' and p.reason == 'cond'
+  end, off)
+  local i = 1
+  while queue[i] do
+    local p = queue[i]
+    if not seen[p.name] then
+      seen[p.name] = true
+      res[#res + 1] = p
+      for _, name in ipairs(p.deps) do
+        local d = state.plugins[name]
+        if d and d.state == 'disabled' and d.reason == 'unneeded' then
+          queue[#queue + 1] = d
+        end
+      end
+    end
+    i = i + 1
+  end
+  return res
+end
+
 --- Install, init and arm new plugins, then load what can load now. Plugins that
 --- must wait for the UI do all of that on UIEnter instead.
 ---@param added cinch.Plugin[]
@@ -492,13 +520,14 @@ end
 ---@param respecced? cinch.Plugin[]
 local function activate(added, confirm, respecced)
   modules.set((M.opts or defaults).module ~= false)
-  local install = {}
+  local install, off = {}, {}
   for _, p in ipairs(added) do
     local on, why = enabled(p)
     if on then
       install[#install + 1] = p
     else
       state.set(p, 'disabled', why)
+      off[#off + 1] = p
     end
   end
   revive_needed(install, respecced)
@@ -506,6 +535,9 @@ local function activate(added, confirm, respecced)
   install = vim.tbl_filter(function(p)
     return p.state ~= 'disabled'
   end, install)
+  -- Off with `cond`: installed with the rest, asked about with the rest, and skipped by
+  -- start(), which only inits and arms what is on.
+  vim.list_extend(install, off_but_on_disk(off))
   local pinned = #pack.import_lazy_lock(install)
   if pinned > 0 then
     local msg = pinned == 1 and '1 plugin installs at the commit in lazy-lock.json'
@@ -668,7 +700,9 @@ end
 ---@return cinch.Plugin[] missing what it tried to install
 function M.install(names, opts)
   local missing = vim.tbl_filter(function(p)
-    return p.state ~= 'disabled' and not vim.uv.fs_stat(pack.path_of(p))
+    -- Off with `cond` still belongs on disk; off with `enabled` does not.
+    local wanted = p.state ~= 'disabled' or p.reason == 'cond'
+    return wanted and not vim.uv.fs_stat(pack.path_of(p))
   end, names and resolve(names) or state.list)
   if #missing == 0 then
     events.report(names and 'already installed' or 'nothing to install: every plugin is on disk')
