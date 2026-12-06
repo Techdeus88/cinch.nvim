@@ -45,6 +45,9 @@ M.highlights = {
   CinchBackdrop = 'CinchBackdropDefault',
   CinchMarked = 'Visual',
   CinchCursorLine = 'CursorLine',
+  -- Row numbers beside the list, with `ui.show = 'numbers'` or `#`: the cursor's own brighter.
+  CinchNumber = 'LineNr',
+  CinchNumberCur = 'CursorLineNr',
 }
 
 -- Colors and rounded shapes ------------------------------------------------------

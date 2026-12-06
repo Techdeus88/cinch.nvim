@@ -183,6 +183,7 @@ require('cinch').setup({
     backdrop = 60,               -- how much the editor shows through the dark backdrop, 0-100; false for none
     rounded = true,              -- rounded ends on chips and pills, drawn with Nerd Font glyphs
     icons = {},                  -- your own for any of: now, later, event, ft, cmd, keys, dep, trigger, off
+    show = nil,                  -- 'numbers': a number beside each row of the list; `#` still switches
   },
 })
 ```
@@ -289,6 +290,7 @@ The **Plugins** view is the list, and the details pane beside it once you ask. T
 | `<Tab>`, `<S-Tab>` | Next or previous view |
 | `=` | Switch the list and details between 70/30 and 50/50 |
 | `-` | Switch between 75% and 95% of the editor's height |
+| `#` | Show or hide a number beside each row |
 | `q`, `Q` | Close |
 | `<Esc>` | Hide the details pane, else let go of the selection, else close |
 

@@ -9,7 +9,7 @@ local api = vim.api
 local M = {}
 
 ---@class cinch.ui.Window what the keys need from the window
----@field ui table its state: view, tall, even, details, help, selected, canvas, list, ctx
+---@field ui table its state: view, tall, even, numbers, details, help, selected, canvas, list, ctx
 ---@field views string[]
 ---@field render fun()
 ---@field redraw fun()
@@ -523,6 +523,14 @@ function M.make(w)
         w.render()
       end,
       "switch between 75% and 95% of the editor's height",
+    },
+    {
+      { '#' },
+      function()
+        ui.numbers = not ui.numbers
+        w.render()
+      end,
+      'show or hide a number beside each row',
     },
     { { 'q', 'Q' }, w.close, 'close', asked = 'no' },
     {

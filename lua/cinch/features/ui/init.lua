@@ -30,6 +30,7 @@ local M = {}
 ---@field rounded? boolean rounded ends on chips, drawn with Nerd Font glyphs; default true
 ---@field icons? table<string, string> your own Nerd Font icons: now, later, event, ft, cmd, keys, dep, trigger, off
 ---@field backdrop? integer|false how much the editor shows through the dark backdrop, 0-100; default 60, false: none
+---@field show? string|string[] 'numbers': a number beside each row of the list; `#` switches it; default none
 
 ---@type cinch.ui.Opts
 M.opts = { size = 0.75, tall = 0.95, split = 0.7, side_by_side = 130, backdrop = 60 }
@@ -127,6 +128,8 @@ local ui = {
   view = 'plugins',
   tall = false, -- `-`: the tall height
   even = false, -- `=`: the list and the pane 50/50
+  numbers = false, -- `#`, or `show = 'numbers'`: a number beside each row of the list
+  numbered = {}, ---@type table<integer, integer> the number of each row, by line, in what the list shows
   details = false, -- <CR> on a row: the pane on show, until <CR> again or <Esc>
   shown = nil, ---@type string? what the list last drew: a view, or '?' for the keys
   shown_view = nil, ---@type string? the view it last drew, so another one starts at its top
@@ -186,17 +189,50 @@ end
 -- line numbers and all, on a first start while the window is up.
 local plain = { number = false, relativenumber = false, statuscolumn = '', signcolumn = 'no', foldcolumn = '0' }
 
+-- Row numbers: our own column beside the list, 3 digits and a space, kept the same width
+-- on every view, with numbers or not, so nothing moves sideways from one view to the next.
+local GUTTER = 4
+local number_column = "%!v:lua.require'cinch.features.ui'.number_column()"
+
 --- Put back what a plugin changed, and only that: setting an option fires OptionSet.
 ---@param win? integer
-local function keep_plain(win)
+---@param wanted? table<string, any> our own values for some of the options, over `plain`
+local function keep_plain(win, wanted)
   if not valid(win) then
     return
   end
   for k, v in pairs(plain) do
+    if wanted and wanted[k] ~= nil then
+      v = wanted[k]
+    end
     if vim.wo[win][k] ~= v then
       vim.wo[win][k] = v
     end
   end
+end
+
+--- The list's 'statuscolumn': the row's number, blank beside anything else.
+---@return string
+function M.number_column()
+  local n = ui.numbered[vim.v.lnum]
+  if vim.v.virtnum ~= 0 or not n then
+    return (' '):rep(GUTTER)
+  end
+  return ('%%#%s#%3d '):format(vim.v.relnum == 0 and 'CinchNumberCur' or 'CinchNumber', n)
+end
+
+--- Number the rows of `c` from 1, in their order down the list.
+---@param c cinch.ui.Canvas
+---@return table<integer, integer> number by line
+local function number_rows(c)
+  local numbered, n = {}, 0
+  for l = 1, #c.lines do
+    if c.rows[l] ~= nil then
+      n = n + 1
+      numbered[l] = n
+    end
+  end
+  return numbered
 end
 
 ---@return boolean
@@ -442,7 +478,7 @@ local function render()
   end
   for _, k in ipairs({ 'header', 'list', 'pane', 'footer' }) do
     api.nvim_win_set_config(ui[k], cfg[k])
-    keep_plain(ui[k])
+    keep_plain(ui[k], k == 'list' and { statuscolumn = ui.numbers and number_column or '' } or nil)
   end
   paint_bar(ui.header, function(width)
     return { layout.header(width, s) }
@@ -450,7 +486,8 @@ local function render()
   paint_bar(ui.footer, function(width)
     return { layout.footer(width, s) }
   end)
-  local width = api.nvim_win_get_width(ui.list)
+  -- The text's width: the window's, less the numbers beside it.
+  local width = api.nvim_win_get_width(ui.list) - (ui.numbers and GUTTER or 0)
   local c
   if ui.help then
     c = part('keys').help(width, key_list())
@@ -490,6 +527,7 @@ local function render()
     ui.shown_view = ui.view
   end
   ui.canvas, ui.canvas_of = c, not ui.help and ui.view or nil
+  ui.numbered = number_rows(c)
   paint(ui.list, c)
   if back and not fresh then
     api.nvim_win_call(ui.list, function()
@@ -1099,12 +1137,44 @@ function M.note(name, note)
   end
 end
 
+-- What `show` can name.
+local showable = { 'numbers' }
+
+--- `show` as a list of what it names; one of the wrong type, or a name it does not
+--- know, is a message from cinch and left out.
+---@return string[]
+local function shows()
+  local show = M.opts.show
+  if show == nil then
+    return {}
+  end
+  local names = type(show) == 'string' and { show } or type(show) == 'table' and show or nil
+  if not names then
+    events.report(
+      ('setup(): `ui.show` should be a string or a list, got %s; showing none'):format(type(show)),
+      vim.log.levels.WARN
+    )
+    return {}
+  end
+  local known = {}
+  for _, name in ipairs(names) do
+    if vim.list_contains(showable, name) then
+      known[#known + 1] = name
+    else
+      local msg = "setup(): `ui.show` has no %s; it takes '%s'"
+      events.report(msg:format(vim.inspect(name), table.concat(showable, "', '")), vim.log.levels.WARN)
+    end
+  end
+  return known
+end
+
 ---@param opts? cinch.ui.Opts
 function M.setup(opts)
   M.opts = vim.tbl_extend('force', M.opts, opts or {})
   ui.tall, ui.even = M.opts.start_tall == true, M.opts.start_even == true
   -- Before the message feature's, so it only logs what shows here.
   events.on('Report', on_report, { priority = 10 })
+  ui.numbers = vim.list_contains(shows(), 'numbers')
   -- A build says how it went on its row: a failure until the next build.
   events.on('Build', function(d)
     local note

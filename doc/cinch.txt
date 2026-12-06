@@ -452,6 +452,8 @@ The defaults: >lua
                                -- with Nerd Font glyphs
         icons = {},            -- your own for any of: now, later, event, ft,
                                -- cmd, keys, dep, trigger, off
+        show = nil,            -- 'numbers': a number beside each row of the
+                               -- list; `#` still switches
       },
     })
 <
@@ -619,6 +621,11 @@ the command line: a warning or an error opens the window to show it, and
 anything else waits for the next time you open it. The footer also shows
 what you type at a prompt, and how many plugins are selected. The keys are on
 the `?` screen.
+
+With `ui = { show = 'numbers' }`, or after `#`, a column left of the list
+numbers its rows from 1 in each view: plugins, triggers, updates. Section
+titles and other lines stay blank. The column keeps its width on every view,
+Stats and `?` included, so the text does not move from one to the next.
 
 PLUGINS                                                 *cinch-window-plugins*
 
@@ -789,6 +796,7 @@ KEYS                                                              *cinch-keys*
   `<Tab>`, `<S-Tab>`    Next or previous view.
   `=`                 Switch the list and details between 70/30 and 50/50.
   `-`                 Switch between 75% and 95% of the editor's height.
+  `#`                 Show or hide a number beside each row.
   `q`, `Q`            Close.
   `<Esc>`             Hide the details pane, else let go of the selection,
                     else close.

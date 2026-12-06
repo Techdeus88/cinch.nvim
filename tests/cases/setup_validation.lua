@@ -12,6 +12,7 @@ local ok, err = pcall(cinch.setup, {
   disable_runtime = 'gzip',
   cmd_prefix = 7,
   stats = 'on',
+  ui = { show = { 'numbers', 'stars' } },
   spec = { { { H.src('alpha.nvim'), load = 'now' } } },
 })
 
@@ -23,6 +24,8 @@ H.after_startup(function()
   H.eq(H.noted('setup%(%): `disable_runtime` should be a table, got string; using {}'), true, 'a table too')
   H.eq(H.noted('setup%(%): `cmd_prefix` should be a string, got number; using "Cinch"'), true, 'and a string')
   H.eq(H.noted('setup%(%): `stats` should be a table, got string; using {}'), true, "and a feature's options")
+  H.eq(H.noted('setup%(%): `ui.show` has no "stars"; it takes \'numbers\''), true, 'nor what `ui.show` names')
+  H.eq(H.noted('"numbers"'), false, 'a name it knows is not')
   H.eq(H.noted('`confirm`'), false, 'a right one is not')
   H.eq({ cinch.opts.budget, cinch.opts.build_timeout, cinch.opts.defer }, { 5, 300, true }, 'the defaults are used')
   H.eq(H.plugin('alpha.nvim').state, 'loaded', 'and setup() goes on')
