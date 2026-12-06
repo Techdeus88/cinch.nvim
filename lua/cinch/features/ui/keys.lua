@@ -32,7 +32,11 @@ local M = {}
 ---@field [2] fun() what they do
 ---@field [3] string what they do, in words, for ? and the mapping's desc
 ---@field asked? 'answer'|'no' while a row asks: `answer` still runs, `no` answers no; any other key waits
----@field hide? boolean left off the ? screen, which says it its own way
+---@field hide? boolean left off the ? screen
+---@field group? string its section on the ? screen, one of `M.groups`; an extension's: its view
+
+-- The sections of the ? screen, in order; a key with any other group comes after them.
+M.groups = { 'Move', 'Views and filters', 'Plugins', 'Updates', 'Questions', 'Profile', 'Window' }
 
 ---@return table?
 local function updates()
@@ -325,16 +329,22 @@ function M.make(w)
 
   ---@type cinch.ui.Key[]
   local list = {
-    { { 'j', '<Down>' }, step(1), 'down to the next row', hide = true },
-    { { 'k', '<Up>' }, step(-1), 'up to the row before', hide = true },
+    { { 'j', '<Down>' }, step(1), 'down to the next row', group = 'Move' },
+    { { 'k', '<Up>' }, step(-1), 'up to the row before', group = 'Move' },
     {
       { '<CR>' },
       fold,
-      'toggle details',
+      'show or hide the details; on a section title, fold or open it',
+      group = 'Views and filters',
     },
-    { { '/' }, filter, 'filter by name, or the log by text; empty clears it' },
-    { { 'h' }, show(-1), 'the filter before: All, Loaded, Waiting, Disabled, Now, Later, Trigger' },
-    { { 'l' }, show(1), 'the filter after' },
+    { { '/' }, filter, 'filter by name, or the log by text; empty clears it', group = 'Views and filters' },
+    {
+      { 'h' },
+      show(-1),
+      'the filter before: All, Loaded, Waiting, Disabled, Now, Later, Trigger',
+      group = 'Views and filters',
+    },
+    { { 'l' }, show(1), 'the filter after', group = 'Views and filters' },
     {
       { 'L' },
       function()
@@ -364,6 +374,7 @@ function M.make(w)
         end)()
       end,
       'load the plugin now, or the ones selected; in Triggers, what waits on the trigger',
+      group = 'Plugins',
     },
     {
       { 'i' },
@@ -376,6 +387,7 @@ function M.make(w)
         end
       end),
       'install the plugin, or the ones selected, when not on disk: a failed install, or one you deleted',
+      group = 'Plugins',
     },
     {
       { 'b' },
@@ -383,6 +395,7 @@ function M.make(w)
         require('cinch').build(in_specs(names))
       end),
       'run its build again, or theirs',
+      group = 'Plugins',
     },
     {
       { 'u' },
@@ -393,6 +406,7 @@ function M.make(w)
         end, 'up to date'))
       end),
       'apply its pending update, or theirs, once you confirm',
+      group = 'Updates',
     },
     {
       { 'U' },
@@ -409,6 +423,7 @@ function M.make(w)
         update(pending)
       end,
       'apply every pending update, once you confirm',
+      group = 'Updates',
     },
     {
       { 'c' },
@@ -427,6 +442,7 @@ function M.make(w)
         w.redraw()
       end,
       'check the plugin, or the ones selected, for updates in the background',
+      group = 'Updates',
     },
     {
       { 'C' },
@@ -438,14 +454,21 @@ function M.make(w)
         end
       end,
       'check every plugin for updates in the background',
+      group = 'Updates',
     },
-    { { 'd' }, delete, 'delete the plugin, or the ones selected, from disk, once you confirm: always asks' },
+    {
+      { 'd' },
+      delete,
+      'delete the plugin, or the ones selected, from disk, once you confirm: always asks',
+      group = 'Plugins',
+    },
     {
       { 'y' },
       function()
         w.answer(true)
       end,
       'yes, when a row asks',
+      group = 'Questions',
       asked = 'answer',
     },
     {
@@ -454,6 +477,7 @@ function M.make(w)
         w.answer(false)
       end,
       'no, when a row asks',
+      group = 'Questions',
       asked = 'answer',
     },
     {
@@ -463,14 +487,21 @@ function M.make(w)
         w.redraw()
       end,
       'sync: install what is missing, offer to delete what no spec names, check for updates',
+      group = 'Updates',
     },
-    { { '<S-CR>', '<Space>' }, toggle, 'select the plugin under the cursor for L b u c d, or let it go' },
+    {
+      { '<S-CR>', '<Space>' },
+      toggle,
+      'select the plugin under the cursor for L b u c d, or let it go',
+      group = 'Plugins',
+    },
     {
       { '<C-d>' },
       function()
         w.scroll_pane(true)
       end,
       'scroll the details pane down',
+      group = 'Move',
     },
     {
       { '<C-u>' },
@@ -478,14 +509,16 @@ function M.make(w)
         w.scroll_pane(false)
       end,
       'scroll the details pane up',
+      group = 'Move',
     },
-    { { 'gf' }, goto_spec, 'open the spec file at the plugin' },
+    { { 'gf' }, goto_spec, 'open the spec file at the plugin', group = 'Plugins' },
     {
       { 'gx' },
       on_plugin(function(p)
         vim.ui.open(p.src)
       end),
       'open its url',
+      group = 'Plugins',
     },
     {
       { 'r' },
@@ -494,20 +527,22 @@ function M.make(w)
         w.render()
       end,
       'read what vim.pack knows again',
+      group = 'Updates',
     },
-    { { 'G' }, w.newest, 'jump to the newest log entry' },
-    { { '<C-s>' }, profile_sort, 'in Profile, sort by time taken or by when each began' },
-    { { '<C-f>' }, profile_min, 'in Profile, hide entries that took less than some ms' },
+    { { 'G' }, w.newest, 'jump to the newest log entry', group = 'Move' },
+    { { '<C-s>' }, profile_sort, 'in Profile, sort by time taken or by when each began', group = 'Profile' },
+    { { '<C-f>' }, profile_min, 'in Profile, hide entries that took less than some ms', group = 'Profile' },
     {
       { '?' },
       function()
         ui.help = not ui.help
         w.render()
       end,
-      'show these keys',
+      'show these keys, or go back to the view',
+      group = 'Window',
     },
-    { { '<Tab>' }, cycle(1), 'next view' },
-    { { '<S-Tab>' }, cycle(-1), 'previous view' },
+    { { '<Tab>' }, cycle(1), 'next view', group = 'Views and filters' },
+    { { '<S-Tab>' }, cycle(-1), 'previous view', group = 'Views and filters' },
     {
       { '=' },
       function()
@@ -515,6 +550,7 @@ function M.make(w)
         w.render()
       end,
       'switch the list and details between 70/30 and 50/50',
+      group = 'Window',
     },
     {
       { '-' },
@@ -523,6 +559,7 @@ function M.make(w)
         w.render()
       end,
       "switch between 75% and 95% of the editor's height",
+      group = 'Window',
     },
     {
       { '#' },
@@ -531,11 +568,30 @@ function M.make(w)
         w.render()
       end,
       'show or hide a number beside each row',
+      group = 'Window',
     },
-    { { 'q', 'Q' }, w.close, 'close', asked = 'no' },
+    {
+      { 'q' },
+      function()
+        -- On the ? screen, back to the view; anywhere else, close the window.
+        if ui.help then
+          ui.help = false
+          return w.render()
+        end
+        w.close()
+      end,
+      'close these keys, else the window',
+      group = 'Window',
+      asked = 'no',
+    },
+    { { 'Q' }, w.close, 'close the window, from anywhere', group = 'Window', asked = 'no' },
     {
       { '<Esc>' },
       function()
+        if ui.help then
+          ui.help = false
+          return w.render()
+        end
         if ui.details and w.has_pane() then
           ui.details = false
           return w.render()
@@ -546,7 +602,8 @@ function M.make(w)
         end
         w.close()
       end,
-      'exit/hide details',
+      'close these keys, else hide the details, else let go of the selection, else close',
+      group = 'Window',
       asked = 'no',
     },
   }
@@ -575,19 +632,67 @@ function M.map(buf, keys)
   end
 end
 
---- The ? screen, made from the same list the keys are mapped from.
+--- The ? screen, made from the same list the keys are mapped from: a section for each
+--- group, in the order of `M.groups`, then a table of each key and what it does. The
+--- cursor stops on the keys, so j and k go from one to the next.
 ---@param width integer
 ---@param keys cinch.ui.Key[]
 ---@return cinch.ui.Canvas
 function M.help(width, keys)
   local canvas = require('cinch.features.ui.canvas')
   local c = canvas.new(width)
-  c:add({ { ' Keys', 'CinchSection' } })
-  c:blank()
-  c:add({ { '   ' .. canvas.fit('j k', 16), 'CinchKey' }, { 'move up/down' } })
+  local indent = '   '
+
+  -- The keys of each group, in the order they are made; groups past M.groups as they come.
+  local order, by_group = vim.list_extend({}, M.groups), {} ---@type string[], table<string, cinch.ui.Key[]>
+  local key_w = #'Key'
   for _, k in ipairs(keys) do
     if not k.hide then
-      c:add({ { '   ' .. canvas.fit(table.concat(k[1], ' '), 16), 'CinchKey' }, { k[3] } })
+      local group = k.group or 'More'
+      if not by_group[group] then
+        by_group[group] = {}
+        if not vim.list_contains(order, group) then
+          order[#order + 1] = group
+        end
+      end
+      table.insert(by_group[group], k)
+      key_w = math.max(key_w, canvas.cells(table.concat(k[1], ', ')))
+    end
+  end
+  -- Two cells between the columns; the action wraps in what is left, never under 20.
+  key_w = math.min(key_w, 20) + 2
+  local action_w = math.max(20, width - #indent - key_w - 1)
+
+  local hint = 'q back · Q close '
+  local gap = width - canvas.cells(' Keys') - canvas.cells(hint)
+  c:add(gap > 1 and { { ' Keys', 'CinchSection' }, { (' '):rep(gap) }, { hint, 'CinchMuted' } } or {
+    { ' Keys', 'CinchSection' },
+  })
+  c:blank()
+  c:add({ { indent .. canvas.fit('Key', key_w - 2) .. '  ', 'CinchMuted' }, { 'Action', 'CinchMuted' } })
+  c:add({
+    {
+      indent .. ('─'):rep(key_w - 2) .. '  ' .. ('─'):rep(math.min(action_w, width - #indent - key_w - 1)),
+      'CinchRule',
+    },
+  })
+
+  for _, group in ipairs(order) do
+    local list = by_group[group]
+    if list then
+      c:blank()
+      c:add({ { ' ' .. group, 'CinchSection' } })
+      for _, k in ipairs(list) do
+        local desc = k[3]:sub(1, 1):upper() .. k[3]:sub(2)
+        local lines = canvas.wrap(desc, action_w)
+        c:add(
+          { { indent .. canvas.fit(table.concat(k[1], ', '), key_w - 2) .. '  ', 'CinchKey' }, { lines[1] or '' } },
+          { stop = true }
+        )
+        for i = 2, #lines do
+          c:add({ { indent .. (' '):rep(key_w) .. lines[i] } })
+        end
+      end
     end
   end
   return c

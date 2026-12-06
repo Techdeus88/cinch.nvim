@@ -792,14 +792,17 @@ KEYS                                                              *cinch-keys*
                     the order things began.
   `<C-f>`             In Profile, hide entries that took less than the ms
                     you enter; empty shows them all.
-  `?`                 Show every key.
+  `?`                 Show every key, by section: a table of each key and
+                    what it does. `j` and `k` go from key to key; `?`, `q`
+                    or `<Esc>` go back to the view.
   `<Tab>`, `<S-Tab>`    Next or previous view.
   `=`                 Switch the list and details between 70/30 and 50/50.
   `-`                 Switch between 75% and 95% of the editor's height.
   `#`                 Show or hide a number beside each row.
-  `q`, `Q`            Close.
-  `<Esc>`             Hide the details pane, else let go of the selection,
-                    else close.
+  `q`                 On the keys, back to the view; anywhere else, close.
+  `Q`                 Close, from anywhere.
+  `<Esc>`             Leave the keys, else hide the details pane, else let
+                    go of the selection, else close.
 
 Opening the window starts an update check when the last check of every
 plugin, in any Neovim session, is more than a day old. Checks run in the

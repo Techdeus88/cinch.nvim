@@ -52,6 +52,7 @@ local paned = { plugins = 'selected', triggers = 'trigger' }
 ---@field run fun(id: string?, ctx: cinch.ui.Ctx) given the id of the row under the cursor
 ---@field desc string for the ? screen
 ---@field view string the view it works in; elsewhere the key does what it did
+---@field group? string its section on the ? screen; default: its view's name
 
 ---@class cinch.ui.Grouping another way to split the Plugins list into sections
 ---@field of fun(p: cinch.Plugin): string the section a plugin is in
@@ -823,6 +824,7 @@ key_list = function()
               end
             end,
             k.desc,
+            group = k.group or part('canvas').title(k.view),
           }
         end
       end
