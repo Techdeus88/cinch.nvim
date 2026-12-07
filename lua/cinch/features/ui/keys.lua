@@ -360,20 +360,26 @@ function M.make(w)
           return
         end
         act(function(names)
-          local ready = {}
+          local ready, off = {}, {}
           for _, name in ipairs(in_specs(names)) do
             local p = state.plugins[name]
             if p.state == 'pending' then
               ready[#ready + 1] = name
+            elseif p.state == 'disabled' and p.reason == 'cond' then
+              -- Off with `cond`: on for this session, and loaded now.
+              off[#off + 1] = name
             else
-              -- `already loaded`, `already disabled`, `already failed`: nothing for l to do.
+              -- `already loaded`, `already disabled`, `already failed`: nothing for L to do.
               w.note(name, { text = 'already ' .. require('cinch.features.ui.rows').state_of(p), hl = 'CinchUpToDate' })
             end
           end
           require('cinch').load(ready)
+          if #off > 0 then
+            require('cinch').enable(off, { force = true })
+          end
         end)()
       end,
-      'load the plugin now, or the ones selected; in Triggers, what waits on the trigger',
+      'load the plugin now, or the ones selected, even if cond turned it off; in Triggers, what waits on the trigger',
       group = 'Plugins',
     },
     {

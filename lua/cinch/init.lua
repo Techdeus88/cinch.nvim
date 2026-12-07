@@ -240,6 +240,10 @@ end
 local function enabled(p)
   for _, k in ipairs({ 'enabled', 'cond' }) do
     local v = p.data[k]
+    if k == 'cond' and p.cond_override then
+      -- enable() turned it on for this session: `cond` no longer has a say.
+      v = nil
+    end
     if type(v) == 'function' then
       local ok, res = pcall(v, p)
       if not ok then
@@ -688,8 +692,59 @@ end
 ---@param reason? string
 function M.load(names, reason)
   for _, p in ipairs(resolve(names)) do
-    loader.load(p, reason or 'manual')
+    if p.state == 'disabled' and p.reason == 'cond' then
+      events.report(
+        ('`%s` is off: cond is false; %s loads it this session'):format(p.name, usercmd.text('enable! ' .. p.name))
+      )
+    else
+      loader.load(p, reason or 'manual')
+    end
   end
+end
+
+--- Turn on plugins `cond` kept off, for this session only: each runs its `init` and
+--- loads as its spec says, with the dependencies it brings back. With `force`, they
+--- load now, whatever they wait for. The next start asks `cond` again. A plugin off
+--- with `enabled = false` stays off.
+---@param names string|string[]
+---@param opts? { force?: boolean, confirm?: boolean }
+---@return cinch.Plugin[] on the plugins it turned on
+function M.enable(names, opts)
+  opts = opts or {}
+  local on = {}
+  for _, p in ipairs(resolve(names)) do
+    if p.state == 'disabled' and p.reason == 'cond' then
+      p.cond_override = true
+      p.reason = nil
+      state.set(p, 'registered')
+      on[#on + 1] = p
+    elseif p.state == 'disabled' and p.reason == 'enabled' then
+      events.report(('`%s` is off with enabled = false; enable only turns on what cond turned off'):format(p.name))
+    elseif p.state == 'disabled' then
+      events.report(('`%s` is off because only plugins that are off need it'):format(p.name))
+    else
+      events.report(('`%s` is not off: cond did not turn it off'):format(p.name))
+    end
+  end
+  if #on == 0 then
+    return on
+  end
+  local confirm = opts.confirm
+  if confirm == nil then
+    confirm = M.confirms()
+  end
+  -- The same path as add(): revive_needed brings back its dependencies, anything not
+  -- on disk installs, and start() runs init and sets up its triggers.
+  activate(on, confirm)
+  if opts.force then
+    for _, p in ipairs(on) do
+      -- Still installing, or waiting for the UI with the rest: it loads as its spec says.
+      if p.state == 'pending' then
+        loader.load(p, 'manual')
+      end
+    end
+  end
+  return on
 end
 
 --- Install plugins your specs list that are not on disk: those whose install failed,

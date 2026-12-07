@@ -147,6 +147,9 @@ end
 local function pane_load(c, p, sec)
   if sec == 'disabled' then
     local why = rows.off_reason(p)
+    if why and p.reason == 'cond' then
+      return kv(c, 'Load', { { why }, { ' · L loads it this session', 'CinchMuted' } })
+    end
     return kv(c, 'Load', why and { { why } } or join(rows.load_items(p, dependents()[p.name] or {})))
   end
   local chunks = load_line(p)

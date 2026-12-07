@@ -42,6 +42,7 @@ local M = {}
 ---@field percent? integer how far its install, check or update is, from git; reset as its activity changes
 ---@field build_log? string[] the last build's output, newest last; streams in while a shell build runs
 ---@field reason? string what loaded or disabled it: 'event BufReadPost', 'dep of x', 'cond'
+---@field cond_override? true turned on with cinch.enable(): `cond` is ignored this session
 ---@field err? string
 ---@field failed_in? 'install'|'load'
 ---@field order? integer load sequence number

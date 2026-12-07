@@ -77,7 +77,7 @@ cinch fields can sit at the top level, as above, or inside `data`, the way `vim.
 | `keys` | `'<leader>f'`, or `{ '<leader>f', rhs, mode = 'n', desc = '...' }` for a mapping the spec defines, or a list of either. `ft = 'lua'` or a list of filetypes maps the key only in buffers of those filetypes, as in lazy.nvim, both before and after the plugin loads. A plugin that loads another way, with `load = 'now'` say, still gets the mappings the spec defines |
 | `deps` | Plugins that load before this one. `'owner/repo'` or a table is a spec. A bare name like `'plenary.nvim'` refers to a spec declared elsewhere. `dependencies` works too |
 | `enabled` | `false`, or a function returning `false`, turns the plugin off: it is not installed and never loads. A function that raises leaves the plugin on, with a warning |
-| `cond` | `false`, or a function returning `false`, turns the plugin off for this session only, as in lazy.nvim: it still installs, asked about like any missing plugin, and stays on disk with its dependencies, but never loads. Use it for plugins you only want in some places, such as `cond = not vim.g.vscode`. A function that raises leaves the plugin on, with a warning |
+| `cond` | `false`, or a function returning `false`, turns the plugin off for this session only, as in lazy.nvim: it still installs, asked about like any missing plugin, and stays on disk with its dependencies, but never loads. Use it for plugins you only want in some places, such as `cond = not vim.g.vscode`. `:Cinch enable {names}` turns it on anyway, until you quit. A function that raises leaves the plugin on, with a warning |
 | `init` | `function(plugin)`, run at every startup before the plugin loads |
 | `build` | Runs after an install or an update. A shell command runs in the background from the plugin's folder, with `sh -c` on Unix whatever your `'shell'` is. `':Cmd'` runs an Ex command with the plugin on the runtimepath and its `plugin/` files sourced, which define most commands; its `config` still waits for its trigger. `function(plugin)` runs with the plugin on the runtimepath but not loaded, and keys wait while it runs: one that holds Neovim over a second says so. `function(plugin, done)` runs in the background and finishes when it calls `done(ok, msg)`, or fails after `build_timeout` |
 | `opts` | A table, or `function(plugin, opts)` that returns one or fills in the table it is given |
@@ -241,6 +241,7 @@ These use the default name. `cmd_prefix` in `setup()` renames the command, so `c
 | `:Cinch` | Open the window |
 | `:Cinch open [plugins\|triggers\|stats\|profile\|log]` | Open it on a view |
 | `:Cinch load {names}` | Load plugins now |
+| `:Cinch enable {names}` | Turn on plugins `cond` turned off, for this session: each runs its `init` and loads as its spec says, with its dependencies. `:Cinch enable!` loads them now. The next start asks `cond` again. `L` in the window does the same as `enable!`. A plugin off with `enabled = false` stays off |
 | `:Cinch install [names]` | Install plugins your specs list that aren't on disk: a failed install, or one deleted this session. They then load as their specs say; one already loaded this session stays loaded |
 | `:Cinch build {names}` | Run their builds again |
 | `:Cinch check [names]` | Check for updates in the background |
@@ -269,7 +270,7 @@ The **Plugins** view is the list, and the details pane beside it once you ask. T
 | `<CR>` | Toggle details on a row; on a section title, or a Profile entry, fold or open it |
 | `h`, `l` | The filter before or after the one on show: All, Loaded, Waiting, Disabled, Now, Later, Trigger, and Failed while something has failed |
 | `/` | Filter plugins by name, Profile entries by name or path, or the log by text, as you type. The text shows in the footer: `<CR>` keeps it, `<Esc>` gives it up, `<C-u>` empties it, and an empty filter clears it |
-| `L` | Load the plugin under the cursor |
+| `L` | Load the plugin under the cursor. One `cond` turned off is turned on for this session and loads now |
 | `i` | Install it, or the ones selected, when not on disk |
 | `b` | Run its build |
 | `u` | Apply its pending update. Its row asks first |
@@ -435,6 +436,7 @@ local cinch = require('cinch')
 cinch.setup(opts)
 cinch.add(specs, { confirm = false })
 cinch.load(names, reason)
+cinch.enable(names, { force = true }) -- plugins cond turned off, on this session; force loads them now
 cinch.install(names, { confirm = false }) -- what your specs list that isn't on disk; all of it without names
 cinch.build(names)
 cinch.get(name)           -- one plugin record, or all of them

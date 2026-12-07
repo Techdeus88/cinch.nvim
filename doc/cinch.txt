@@ -209,8 +209,9 @@ FIELDS                                                     *cinch-spec-fields*
     session only, as in lazy.nvim: it still installs, asked about like any
     missing plugin, and stays on disk with its dependencies, but never loads.
     Use it for plugins you only want in some places, such as
-    `cond = not vim.g.vscode`. For either, a function that raises leaves the
-    plugin on, with a warning.
+    `cond = not vim.g.vscode`. |:Cinch-enable| turns it on anyway, until you
+    quit. For either, a function that raises leaves the plugin on, with a
+    warning.
 
 `init`                                                      *cinch-spec-init*
     `function(plugin)`, run at every startup before the plugin loads.
@@ -542,6 +543,14 @@ The Lua API, `User Cinch*` events and highlight groups keep their names.
 :Cinch load {names}                                              *:Cinch-load*
     Load plugins now.
 
+:Cinch enable {names}                                          *:Cinch-enable*
+:Cinch enable! {names}
+    Turn on plugins `cond` turned off, for this session: each runs its
+    `init` and loads as its spec says, with the dependencies it needs. With
+    [!] they load now, whatever they wait for. The next start asks `cond`
+    again. A plugin off with `enabled = false` stays off. `L` in the window
+    does the same as [!].
+
 :Cinch install [names]                                        *:Cinch-install*
     Install plugins your specs list that aren't on disk: a failed install,
     or one deleted this session. They then load as their specs say; one that
@@ -771,7 +780,8 @@ KEYS                                                              *cinch-keys*
                     Failed while something has failed.
   `/`                 Filter plugins by name, Profile entries by name or
                     path, or the log by text. An empty filter clears it.
-  `L`                 Load the plugin under the cursor.
+  `L`                 Load the plugin under the cursor. One `cond` turned
+                    off is turned on for this session and loads now.
   `i`                 Install it, or the ones selected, when not on disk.
   `b`                 Run its build.
   `u`                 Apply its pending update, once you confirm.
@@ -1062,7 +1072,12 @@ cinch.add({specs}, {opts})                                       *cinch.add()*
     allowed. {opts} takes `confirm`. Works without `setup()`.
 
 cinch.load({names}, {reason})                                   *cinch.load()*
-    Load plugins now.
+    Load plugins now. One `cond` turned off says to use |cinch.enable()|.
+
+cinch.enable({names}, {opts})                                 *cinch.enable()*
+    Turn on plugins `cond` turned off, for this session, as
+    |:Cinch-enable| does. {opts} takes `force`, to load them now, and
+    `confirm`. Returns the plugins it turned on.
 
 cinch.install({names}, {opts})                               *cinch.install()*
     Install what your specs list that isn't on disk; all of it without

@@ -28,6 +28,26 @@ M.commands = {
     end,
     complete = names,
   },
+  -- Plugins `cond` turned off, on for this session: they load as their specs say, or
+  -- now with !.
+  enable = {
+    run = function(args, bang)
+      if #args == 0 then
+        return events.report(('which plugins? %s'):format(require('cinch.usercmd').text('enable {name}')))
+      end
+      cinch.enable(args, { force = bang })
+    end,
+    complete = function()
+      return vim.tbl_map(
+        function(p)
+          return p.name
+        end,
+        vim.tbl_filter(function(p)
+          return p.state == 'disabled' and p.reason == 'cond'
+        end, state.list)
+      )
+    end,
+  },
   -- Plugins your specs list that are not on disk: all of them, or those named.
   install = {
     run = function(args)
