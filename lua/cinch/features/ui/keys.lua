@@ -17,6 +17,7 @@ local M = {}
 ---@field scroll_pane fun(down: boolean)
 ---@field has_pane fun(): boolean the view on show has a details pane
 ---@field reveal fun(l: integer) on the first or last stop, scroll to the very top or end
+---@field scroll fun(by: integer) scroll a list with nothing to stop on, never past its end
 ---@field find_spec_line fun(p: cinch.Plugin)
 ---@field newest fun() put the cursor on the last line
 ---@field open fun(view?: string)
@@ -196,8 +197,7 @@ function M.make(w)
     return function()
       local c, n = ui.canvas, vim.v.count1
       if not (c and c:has_stops()) then
-        vim.cmd.normal({ n .. vim.keycode(dir > 0 and '<C-e>' or '<C-y>'), bang = true })
-        return
+        return w.scroll(dir * n)
       end
       local l = api.nvim_win_get_cursor(ui.list)[1]
       local last = api.nvim_buf_line_count(api.nvim_win_get_buf(ui.list))

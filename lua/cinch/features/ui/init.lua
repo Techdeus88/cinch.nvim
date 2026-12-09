@@ -455,6 +455,21 @@ local function reveal(l)
   end)
 end
 
+--- Scroll the list `by` lines, where nothing is a stop, as in Stats: from the very top
+--- to where its last line is at the bottom, never past it. The cursor goes along in the
+--- middle of the window, where no 'scrolloff' pulls the view back.
+---@param by integer
+local function scroll(by)
+  api.nvim_win_call(ui.list, function()
+    local view, h = vim.fn.winsaveview(), api.nvim_win_get_height(0)
+    local last = api.nvim_buf_line_count(0)
+    local top = math.max(1, math.min(view.topline + by, last - h + 1))
+    if top ~= view.topline then
+      vim.fn.winrestview({ topline = top, lnum = math.min(top + math.floor((h - 1) / 2), last), col = 0 })
+    end
+  end)
+end
+
 local function render()
   if not M.is_open() then
     return
@@ -529,7 +544,26 @@ local function render()
   end
   ui.canvas, ui.canvas_of = c, not ui.help and ui.view or nil
   ui.numbered = number_rows(c)
+  -- Replacing every line moves the window's top; a re-draw, by the spinner say, must
+  -- leave the view where it was.
+  local before = not fresh and not back and api.nvim_win_call(ui.list, vim.fn.winsaveview)
   paint(ui.list, c)
+  if before then
+    api.nvim_win_call(ui.list, function()
+      vim.fn.winrestview(before)
+    end)
+  end
+  -- A line to show as the cursor's only where the cursor stops: not in Stats. There
+  -- j and k scroll, the cursor hidden, so 'scrolloff' must not pull the view back
+  -- from the end; elsewhere it is yours (-1).
+  local stops = c:has_stops()
+  if vim.wo[ui.list].cursorline ~= stops then
+    vim.wo[ui.list].cursorline = stops
+  end
+  local so = { scope = 'local', win = ui.list }
+  if api.nvim_get_option_value('scrolloff', so) ~= (stops and -1 or 0) then
+    api.nvim_set_option_value('scrolloff', stops and -1 or 0, so)
+  end
   if back and not fresh then
     api.nvim_win_call(ui.list, function()
       vim.fn.winrestview(back)
@@ -780,6 +814,7 @@ key_list = function()
       read_orphans = read_orphans,
       scroll_pane = scroll_pane,
       reveal = reveal,
+      scroll = scroll,
       has_pane = function()
         return paned[ui.view] ~= nil and not ui.help
       end,

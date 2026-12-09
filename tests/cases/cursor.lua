@@ -75,7 +75,32 @@ H.after_startup(function()
   H.eq({ cur(), top() }, { 1, 1 }, 'Stats from its top')
   H.press('jjjjj')
   H.eq(top() > 1, true, 'j scrolls Stats, which has nothing to stop on')
+  -- Stats with your 'scrolloff', re-drawn after each key as the spinner does.
+  vim.o.scrolloff = 2
+  local function redrawn()
+    vim.cmd('doautocmd VimResized')
+    vim.cmd('redraw')
+    return top()
+  end
+  H.eq(vim.wo[w.list].cursorline, false, 'Stats shows no cursor line: nothing to stop on')
+  local was = redrawn()
+  H.press('j')
+  H.eq(redrawn(), was + 1, 'j scrolls Stats one line, and a re-draw keeps it there')
+  H.press('k')
+  H.eq(redrawn(), was, 'k scrolls it back one line')
+  local bottom = #lines() - api.nvim_win_get_height(w.list) + 1
+  for _ = 1, #lines() + 5 do
+    H.press('j')
+    redrawn()
+  end
+  H.eq(redrawn(), bottom, 'j stops with the last line at the bottom: never past it, never short of it')
+  H.press('k')
+  H.eq(redrawn(), bottom - 1, 'k from the end scrolls back one line')
+  H.press('gg')
+  H.eq(redrawn(), 1, 'gg: Stats from its very top')
+  vim.o.scrolloff = 0
   H.press('<Tab>')
+  H.eq(vim.wo[w.list].cursorline, true, 'Profile shows the cursor line again')
   H.eq({ cur(), top(), lines()[1] }, { 1, 1, ' Order' }, 'Profile from its top, on its first header: Order')
   local order_hl = vim
     .iter(api.nvim_buf_get_extmarks(api.nvim_win_get_buf(w.list), -1, { 0, 0 }, { 0, -1 }, {
