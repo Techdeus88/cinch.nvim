@@ -5,7 +5,7 @@ local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 local late_dir = vim.fs.joinpath(H.home, 'repos', 'late')
 require('cinch').setup({
   confirm = false,
-  spec = { { { H.src('alpha.nvim') }, { 'file://' .. late_dir }, { H.src('beta.nvim'), cmd = 'BetaGo' } } },
+  specs = { { { H.src('alpha.nvim') }, { 'file://' .. late_dir }, { H.src('beta.nvim'), cmd = 'BetaGo' } } },
 })
 
 H.after_startup(function()

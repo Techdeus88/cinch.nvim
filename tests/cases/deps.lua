@@ -14,7 +14,7 @@ end)
 cinch.setup({
   confirm = false,
   build_timeout = 1,
-  spec = {
+  specs = {
     {
       -- alpha needs beta, which needs gamma, which is still building.
       { H.src('alpha.nvim'), cmd = 'AlphaCmd', deps = { 'beta.nvim' } },

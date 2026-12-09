@@ -6,7 +6,7 @@ local api = vim.api
 
 require('cinch').setup({
   confirm = false,
-  spec = { { { H.src('alpha.nvim') } } },
+  specs = { { { H.src('alpha.nvim') } } },
   ui = { start_tall = true, start_even = true },
 })
 

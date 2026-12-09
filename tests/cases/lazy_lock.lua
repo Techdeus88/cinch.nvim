@@ -22,7 +22,7 @@ else
   H.write('lazy-lock.json', { vim.json.encode({ ['alpha.nvim'] = { commit = H.sh(head, alpha_dir) } }) })
 end
 
-require('cinch').setup({ confirm = false, spec = { { { alpha_src }, { beta_src } } } })
+require('cinch').setup({ confirm = false, specs = { { { alpha_src }, { beta_src } } } })
 
 H.after_startup(function()
   local pack = require('cinch.pack')

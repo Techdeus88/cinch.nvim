@@ -3,7 +3,7 @@
 local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 local alpha_src, alpha_dir = H.own('alpha.nvim')
 
-require('cinch').setup({ confirm = false, updates = { every = 1 }, spec = { { { alpha_src } } } })
+require('cinch').setup({ confirm = false, updates = { every = 1 }, specs = { { { alpha_src } } } })
 
 H.after_startup(function()
   local u = require('cinch.features.updates')

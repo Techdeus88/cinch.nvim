@@ -5,7 +5,7 @@ vim.loader.enable()
 
 require('cinch').setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       { H.src('modly'), cmd = 'ModlyGo' },
       { H.src('twomods'), cmd = 'TwoGo' },

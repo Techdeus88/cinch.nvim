@@ -9,7 +9,7 @@ end)
 cinch.setup({
   confirm = false,
   features = {},
-  spec = { { { H.src('alpha.nvim'), cmd = 'AlphaCmd', build = 'kill -9 $$' } } },
+  specs = { { { H.src('alpha.nvim'), cmd = 'AlphaCmd', build = 'kill -9 $$' } } },
 })
 
 H.after_startup(function()

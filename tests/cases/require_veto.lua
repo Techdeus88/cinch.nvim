@@ -7,7 +7,7 @@ require('cinch.events').on('LoadPre', function(d)
   end
 end)
 
-require('cinch').setup({ confirm = false, spec = { { { H.src('modly'), cmd = 'ModlyGo' } } } })
+require('cinch').setup({ confirm = false, specs = { { { H.src('modly'), cmd = 'ModlyGo' } } } })
 
 H.after_startup(function()
   local ok, err = pcall(require, 'modly')

@@ -31,7 +31,7 @@ end
 cinch.setup({
   confirm = false,
   ui = { colorscheme = 'colory' },
-  spec = {
+  specs = {
     {
       { H.src('alpha.nvim') },
       { H.src('colory'), load = 'now' },

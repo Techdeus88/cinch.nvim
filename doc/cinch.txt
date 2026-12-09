@@ -122,7 +122,10 @@ in subfolders too, in alphabetical order. A file returns one spec or a list of
 them. A module path like `'plugins'` is looked up in your config's `lua/`
 folder only, not on the runtimepath, so a plugin that ships a `lua/plugins/`
 of its own for lazy.nvim isn't read as your specs. For specs elsewhere, give a
-folder path. >lua
+folder path. To read more roots, list them under `import`, as in lazy.nvim:
+`specs = { import = { 'plugins', 'lang' } }`. An `{ import = 'lang' }` can
+also sit in the list beside other roots and inline specs. Imported roots are
+read first. >lua
 
     -- lua/plugins/editor.lua
     return {
@@ -402,8 +405,9 @@ Nor are luarocks dependencies: a plugin's rockspec is not read.
 The defaults: >lua
 
     require('cinch').setup({
-      -- module paths, folders, or specs; default lua/plugins/
-      spec = { 'plugins' },
+      -- module paths, folders, specs, or { import = { 'plugins' } };
+      -- default lua/plugins/
+      specs = { 'plugins' },
       -- ask before installing or updating, on the plugin's row. Deleting always asks
       confirm = true,
       -- ms of `later` loading per event-loop tick

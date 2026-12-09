@@ -13,7 +13,7 @@ vim.api.nvim_create_autocmd('User', {
 cinch.setup({
   confirm = false,
   features = {},
-  spec = {
+  specs = {
     {
       H.src('alpha.nvim'),
       load = 'now',

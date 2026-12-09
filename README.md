@@ -47,6 +47,8 @@ cinch keeps itself up to date without telling you. Living in `vim.pack`'s folder
 
 By default cinch reads every file under `lua/plugins/` in your config folder, in subfolders too, in alphabetical order. A file returns one spec or a list of them. A module path like `'plugins'` is looked up in your config's `lua/` folder only, not on the runtimepath, so a plugin that ships a `lua/plugins/` of its own for lazy.nvim isn't read as your specs. For specs elsewhere, give a folder path.
 
+To read more roots, list them under `import`, as in lazy.nvim: `specs = { import = { 'plugins', 'lang' } }`. An `{ import = 'lang' }` can also sit in the list beside other roots and inline specs. Imported roots are read first.
+
 ```lua
 -- lua/plugins/editor.lua
 return {
@@ -154,7 +156,7 @@ A plugin with no trigger and no `lazy` loads `later`, where lazy.nvim loads it d
 
 ```lua
 require('cinch').setup({
-  spec = { 'plugins' },          -- module paths, folders, or specs; default lua/plugins/
+  specs = { 'plugins' },         -- module paths, folders, specs, or { import = { 'plugins' } }; default lua/plugins/
   confirm = true,                -- ask before installing or updating: on the rows in the window, or with vim.pack's prompt during init.lua. Deleting always asks
   budget = 5,                    -- ms of `later` loading per event-loop tick
   defer = true,                  -- install missing plugins once the UI is up

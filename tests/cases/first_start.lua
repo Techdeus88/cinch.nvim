@@ -47,7 +47,7 @@ end)
 cinch.setup({
   confirm = false,
   features = {},
-  spec = { { { H.src('early'), load = 'now' }, { H.src('beta.nvim') }, { H.src('missing') } } },
+  specs = { { { H.src('early'), load = 'now' }, { H.src('beta.nvim') }, { H.src('missing') } } },
 })
 cinch.add({ { H.src('alpha.nvim'), cmd = 'AlphaCmd' } })
 -- A :Cmd build needs its plugin loaded, so it must wait until the batch is armed.

@@ -4,7 +4,7 @@ local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 
 require('cinch').setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       { H.src('alpha.nvim'), enabled = false },
       { H.src('missing') },

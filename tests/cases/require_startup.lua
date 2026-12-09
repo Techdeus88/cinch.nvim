@@ -6,7 +6,7 @@ local from_init
 
 require('cinch').setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       {
         H.src('modly'),

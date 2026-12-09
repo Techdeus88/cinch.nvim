@@ -14,7 +14,7 @@ vim.api.nvim_echo = function(chunks, history, opts)
 end
 local my_echo, my_notify = vim.api.nvim_echo, vim.notify
 
-require('cinch').setup({ confirm = false, spec = { { { H.src('alpha.nvim') }, { H.src('missing') } } } })
+require('cinch').setup({ confirm = false, specs = { { { H.src('alpha.nvim') }, { H.src('missing') } } } })
 
 H.after_startup(function()
   local m = require('cinch.features.messages')

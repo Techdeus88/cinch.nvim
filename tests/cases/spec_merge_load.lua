@@ -5,7 +5,7 @@ local cinch = require('cinch')
 
 cinch.setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       { H.src('alpha.nvim'), load = 'now', opts = { a = 1, nested = { x = 1, y = 1 } } },
       { H.src('alpha.nvim'), opts = { nested = { y = 2 } } },

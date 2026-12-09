@@ -10,7 +10,7 @@ if phase == 1 then
   -- Installed now; phase 2 drops them from the specs.
   vim.list_extend(specs, { { H.src('gamma') }, { H.src('delta.nvim') }, { H.src('early') }, { H.src('cmdy') } })
 end
-require('cinch').setup({ confirm = false, spec = { specs } })
+require('cinch').setup({ confirm = false, specs = { specs } })
 
 ---@param name string
 ---@return boolean

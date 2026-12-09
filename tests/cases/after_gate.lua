@@ -4,7 +4,7 @@ local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 
 require('cinch').setup({
   confirm = false,
-  spec = { { { H.src('alpha.nvim'), cmd = 'AlphaCmd' }, { H.src('delta.nvim'), cmd = 'DeltaGo' } } },
+  specs = { { { H.src('alpha.nvim'), cmd = 'AlphaCmd' }, { H.src('delta.nvim'), cmd = 'DeltaGo' } } },
 })
 
 H.after_startup(function()

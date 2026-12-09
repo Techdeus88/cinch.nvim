@@ -7,7 +7,7 @@ local cinch = require('cinch')
 
 cinch.setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       {
         H.src('alpha.nvim'),

@@ -9,7 +9,7 @@ vim.api.nvim_create_autocmd('ColorScheme', {
 })
 require('cinch').setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       {
         H.src('gamma'),

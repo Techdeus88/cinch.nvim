@@ -18,7 +18,7 @@ obj.double = cinch.time('obj:double', obj.double)
 -- Before setup() nothing listens: the wrapper only calls the function.
 H.eq(add(1, 1), 2, 'works before setup')
 
-cinch.setup({ confirm = false, spec = {} })
+cinch.setup({ confirm = false, specs = {} })
 
 local seen, runs = {}, {}
 cinch.on('Time', function(d)

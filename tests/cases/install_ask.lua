@@ -11,7 +11,7 @@ vim.fn.confirm = function()
   return 1
 end
 
-cinch.setup({ confirm = true, spec = {} })
+cinch.setup({ confirm = true, specs = {} })
 
 ---@param text string
 ---@return boolean

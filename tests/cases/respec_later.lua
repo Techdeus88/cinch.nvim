@@ -3,7 +3,7 @@
 local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 local cinch = require('cinch')
 
-cinch.setup({ confirm = false, spec = { { { H.src('beta.nvim') }, { H.src('alpha.nvim') } } } })
+cinch.setup({ confirm = false, specs = { { { H.src('beta.nvim') }, { H.src('alpha.nvim') } } } })
 cinch.add({ { H.src('beta.nvim'), cmd = 'BetaGo' } }, { confirm = false })
 local drained = false
 cinch.later(function()

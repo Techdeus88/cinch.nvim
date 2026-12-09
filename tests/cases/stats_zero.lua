@@ -2,7 +2,7 @@
 local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 
 vim.g.start = vim.uv.hrtime() - 500e6 -- as if init.lua began 500 ms ago
-require('cinch').setup({ confirm = false, spec = {}, stats = { zero = 'init' } })
+require('cinch').setup({ confirm = false, specs = {}, stats = { zero = 'init' } })
 
 H.after_startup(function()
   local stats = require('cinch.features.stats')

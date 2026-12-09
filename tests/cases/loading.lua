@@ -20,7 +20,7 @@ end)
 
 cinch.setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       { H.src('alpha.nvim'), opts = { x = 1 } },
       {

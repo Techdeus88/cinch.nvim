@@ -6,7 +6,7 @@ vim.keymap.set('n', 'gX', '<Cmd>let g:mine_x = 1<CR>')
 require('cinch').setup({
   confirm = false,
   features = {},
-  spec = {
+  specs = {
     {
       { H.src('delta.nvim'), keys = { { 'gA', mode = 'Q' }, 'gB' } },
       {

@@ -18,7 +18,7 @@ cinch.later(mark('later before setup'))
 
 cinch.setup({
   confirm = false,
-  spec = { { { H.src('early'), load = 'now' }, { H.src('beta.nvim') } } },
+  specs = { { { H.src('early'), load = 'now' }, { H.src('beta.nvim') } } },
 })
 
 -- After setup(): now runs at once; later joins the queue behind beta.nvim.

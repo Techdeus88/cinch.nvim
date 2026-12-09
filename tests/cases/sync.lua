@@ -17,7 +17,7 @@ local spec = { { alpha_src }, { H.src('beta.nvim'), cmd = 'BetaGo' } }
 if H.phase == 1 then
   spec[#spec + 1] = { H.src('gamma') }
 end
-cinch.setup({ confirm = false, spec = { spec } })
+cinch.setup({ confirm = false, specs = { spec } })
 
 local function on_disk(name)
   return vim.uv.fs_stat(vim.fs.joinpath(require('cinch.pack').dir, name)) ~= nil

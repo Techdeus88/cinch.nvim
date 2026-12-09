@@ -8,7 +8,7 @@ end)
 
 require('cinch').setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       { H.src('modly'), cmd = 'ModlyGo', build = 'sleep 0.5' },
       { H.src('twomods'), cmd = 'TwoGo', deps = { 'modly' } },

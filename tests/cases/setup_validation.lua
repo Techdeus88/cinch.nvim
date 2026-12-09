@@ -13,7 +13,7 @@ local ok, err = pcall(cinch.setup, {
   cmd_prefix = 7,
   stats = 'on',
   ui = { show = { 'numbers', 'stars' } },
-  spec = { { { H.src('alpha.nvim'), load = 'now' } } },
+  specs = { { { H.src('alpha.nvim'), load = 'now' } } },
 })
 
 H.after_startup(function()

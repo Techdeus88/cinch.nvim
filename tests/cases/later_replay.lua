@@ -53,7 +53,7 @@ cinch.setup({
   confirm = false,
   -- No window: it would have the focus, and the file its BufEnter only once you return.
   features = {},
-  spec = {
+  specs = {
     {
       plugin('plain'),
       plugin('replayed', { replay = true }),

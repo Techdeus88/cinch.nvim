@@ -16,7 +16,7 @@ H.write(path('owned/lua/owned.lua'), { 'return {}' })
 cinch.setup({
   confirm = false,
   dev = vim.fs.joinpath(H.home, 'projects'),
-  spec = {
+  specs = {
     {
       { dir = path('mine/'), load = 'now', opts = { a = 1 } },
       { dir = path('lazy'), cmd = 'LazyGo' },

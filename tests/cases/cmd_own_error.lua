@@ -4,7 +4,7 @@
 local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 local api = vim.api
 
-require('cinch').setup({ confirm = false, spec = { { { H.src('argy'), cmd = 'ArgyGo' } } } })
+require('cinch').setup({ confirm = false, specs = { { { H.src('argy'), cmd = 'ArgyGo' } } } })
 
 local echoed = {}
 local echo = api.nvim_echo

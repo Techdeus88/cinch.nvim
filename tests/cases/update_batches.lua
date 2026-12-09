@@ -8,7 +8,7 @@ for i, name in ipairs(names) do
   local src, dir = H.own(name)
   specs[i], dirs[i] = { src, event = 'User Never' }, dir
 end
-require('cinch').setup({ confirm = false, spec = { specs } })
+require('cinch').setup({ confirm = false, specs = { specs } })
 
 H.after_startup(function()
   local u, events = require('cinch.features.updates'), require('cinch.events')

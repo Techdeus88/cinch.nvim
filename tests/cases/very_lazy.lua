@@ -5,7 +5,7 @@ local cinch = require('cinch')
 
 cinch.setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       -- Its event never fires: `later` loads it.
       { H.src('alpha.nvim'), event = { 'VeryLazy', 'User NeverFires' } },

@@ -8,7 +8,7 @@ end, {})
 require('cinch').setup({
   confirm = false,
   features = {},
-  spec = { { { H.src('alpha.nvim'), cmd = { 'AlphaCmd', 'AlphaGo' } } } },
+  specs = { { { H.src('alpha.nvim'), cmd = { 'AlphaCmd', 'AlphaGo' } } } },
 })
 
 H.after_startup(function()

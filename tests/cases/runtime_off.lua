@@ -12,7 +12,7 @@ vim.api.nvim_create_autocmd('User', {
 require('cinch').setup({
   confirm = false,
   disable_runtime = { 'gzip', 'netrwPlugin', 'nosuch' },
-  spec = { { { H.src('alpha.nvim') } } },
+  specs = { { { H.src('alpha.nvim') } } },
 })
 
 H.after_startup(function()

@@ -9,7 +9,7 @@ if H.phase == 2 then
 end
 require('cinch').setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       {
         H.src('alpha.nvim'),

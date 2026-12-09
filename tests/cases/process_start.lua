@@ -3,7 +3,7 @@
 -- This case fails on a platform that falls back, so CI catches a broken read.
 local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 
-require('cinch').setup({ confirm = false, spec = {} })
+require('cinch').setup({ confirm = false, specs = {} })
 
 H.after_startup(function()
   local stats = require('cinch.features.stats')

@@ -1,7 +1,7 @@
 -- Saying no to the reinstall of a plugin deleted this session leaves it as it was.
 local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 
-require('cinch').setup({ confirm = false, spec = { { { H.src('alpha.nvim'), load = 'now' } } } })
+require('cinch').setup({ confirm = false, specs = { { { H.src('alpha.nvim'), load = 'now' } } } })
 
 H.after_startup(function()
   local cinch = require('cinch')

@@ -7,7 +7,7 @@ local before = #package.loaders
 require('cinch').setup({
   confirm = false,
   module = H.phase ~= 1,
-  spec = {
+  specs = {
     {
       { H.src('modly'), cmd = 'ModlyGo', module = H.phase ~= 2 },
       { H.src('twomods'), cmd = 'TwoGo' },

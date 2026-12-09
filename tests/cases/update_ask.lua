@@ -4,7 +4,7 @@
 local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 local alpha_src, alpha_dir = H.own('alpha.nvim')
 
-require('cinch').setup({ confirm = false, spec = { { { alpha_src }, { H.src('beta.nvim') } } } })
+require('cinch').setup({ confirm = false, specs = { { { alpha_src }, { H.src('beta.nvim') } } } })
 
 H.after_startup(function()
   -- Installed without asking; the rows ask from here on.

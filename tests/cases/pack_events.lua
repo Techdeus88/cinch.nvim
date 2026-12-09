@@ -21,7 +21,7 @@ end)
 
 require('cinch').setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       {
         H.src('alpha.nvim'),

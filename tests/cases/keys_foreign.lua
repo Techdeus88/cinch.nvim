@@ -5,7 +5,7 @@ local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 vim.keymap.set('n', 'gC', '<Cmd>let g:mine_c = 1<CR>')
 require('cinch').setup({
   confirm = false,
-  spec = { { { H.src('delta.nvim'), keys = { 'gA', 'gB', 'gC' } } } },
+  specs = { { { H.src('delta.nvim'), keys = { 'gA', 'gB', 'gC' } } } },
 })
 vim.keymap.set('n', 'gB', '<Cmd>let g:mine_b = 1<CR>')
 

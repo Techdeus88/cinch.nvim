@@ -6,7 +6,7 @@ local cinch = require('cinch')
 cinch.setup({
   confirm = false,
   features = {},
-  spec = {
+  specs = {
     {
       { H.src('alpha.nvim'), lazy = true, event = 'VeryLazy' },
       { H.src('beta.nvim'), load = 'trigger', event = 'VeryLazy' },

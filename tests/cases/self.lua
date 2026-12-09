@@ -47,7 +47,7 @@ vim.notify = function(msg, ...)
   return notify(msg, ...)
 end
 
-cinch.setup({ confirm = false, self = self_opt, spec = { specs } })
+cinch.setup({ confirm = false, self = self_opt, specs = { specs } })
 
 --- Whatever the Log holds about cinch.nvim.
 local function logged()

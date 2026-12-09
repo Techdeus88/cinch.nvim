@@ -67,8 +67,12 @@ function M.time(name, fn)
   return timed
 end
 
+---@class cinch.Import
+---@field import string|string[] module paths or directories to read, as roots
+
 ---@class cinch.Opts
----@field spec? string|(string|cinch.Spec|cinch.Spec[])[] module paths, directories or specs; default { 'plugins' }
+---@field specs? string|(string|cinch.Spec|cinch.Spec[]|cinch.Import)[]|cinch.Import module paths, directories or
+---specs, and `import = { 'plugins' }` for more module paths; default { 'plugins' }
 ---@field confirm? boolean ask before installing or updating; default true. Deleting always asks
 ---@field budget? integer ms of `later` loading per event-loop tick; default 5
 ---@field defer? boolean when plugins are missing, install once the UI is up, not during init.lua; default true
@@ -85,7 +89,7 @@ end
 
 ---@type cinch.Opts
 local defaults = {
-  spec = { 'plugins' },
+  specs = { 'plugins' },
   confirm = true,
   budget = 5,
   defer = true,
@@ -102,10 +106,10 @@ local defaults = {
 ---@type cinch.Opts? set by setup()
 M.opts = nil
 
--- The type each option must have. `spec` and `self` take more than one.
+-- The type each option must have. `specs` and `self` take more than one.
 ---@type table<string, string[]>
 local option_types = {
-  spec = { 'table', 'string' },
+  specs = { 'table', 'string' },
   confirm = { 'boolean' },
   budget = { 'number' },
   defer = { 'boolean' },
@@ -141,6 +145,10 @@ local function validate(opts)
   table.sort(names)
   for _, name in ipairs(names) do
     check(name, option_types[name], vim.deepcopy(defaults[name]))
+  end
+  -- The old name, not read any more: say so, or its plugins vanish without a word.
+  if opts.spec ~= nil then
+    wrong[#wrong + 1] = 'setup(): `spec` is now `specs`; `spec` is ignored'
   end
   -- A feature's options, under its name.
   for _, name in ipairs(opts.features) do
@@ -646,7 +654,7 @@ function M.setup(opts)
   local t = hrtime()
   -- cinch and its extensions are kept apart, in silence: none of your plugins.
   keep.collect(M.own_dir, M.opts.self)
-  local added, respecced = spec.register(keep.drop(spec.collect(M.opts.spec, caller())))
+  local added, respecced = spec.register(keep.drop(spec.collect(M.opts.specs, caller())))
   phase('specs', t)
   activate(added, M.opts.confirm, respecced)
   -- User CinchDone, for config code that runs once cinch has set everything up: now,

@@ -8,7 +8,7 @@ local theirs = function() end
 require('cinch').setup({
   confirm = false,
   stats = { profile = 'functions' },
-  spec = {
+  specs = {
     {
       {
         H.src('beta.nvim'),

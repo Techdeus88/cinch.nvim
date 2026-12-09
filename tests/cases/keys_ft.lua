@@ -15,7 +15,7 @@ api.nvim_create_autocmd('FileType', {
 
 require('cinch').setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       {
         H.src('alpha.nvim'),

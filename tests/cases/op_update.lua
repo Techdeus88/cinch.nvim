@@ -9,7 +9,7 @@ local gamma_src, gamma_dir = H.own('gamma')
 
 require('cinch').setup({
   confirm = false,
-  spec = { { { alpha_src, load = 'now' }, { beta_src, cmd = 'BetaGo' }, { gamma_src, cmd = 'GammaGo' } } },
+  specs = { { { alpha_src, load = 'now' }, { beta_src, cmd = 'BetaGo' }, { gamma_src, cmd = 'GammaGo' } } },
 })
 
 H.after_startup(function()

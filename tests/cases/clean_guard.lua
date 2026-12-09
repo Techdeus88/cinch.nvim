@@ -16,7 +16,7 @@ if H.phase == 1 then
 else
   H.write('lua/plugins/broken.lua', { "error('broken spec')" })
 end
-cinch.setup({ confirm = false, spec = { 'plugins', spec } })
+cinch.setup({ confirm = false, specs = { 'plugins', spec } })
 
 local function on_disk(name)
   return vim.uv.fs_stat(vim.fs.joinpath(require('cinch.pack').dir, name)) ~= nil

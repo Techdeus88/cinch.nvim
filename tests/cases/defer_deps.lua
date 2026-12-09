@@ -12,7 +12,7 @@ local alpha = { H.src('alpha.nvim'), load = 'now' }
 if H.phase == 2 then
   alpha.deps = { 'beta.nvim' }
 end
-cinch.setup({ confirm = false, spec = { { alpha, H.phase == 2 and { H.src('beta.nvim') } or nil } } })
+cinch.setup({ confirm = false, specs = { { alpha, H.phase == 2 and { H.src('beta.nvim') } or nil } } })
 local at_init = H.plugin('alpha.nvim').state
 
 H.after_startup(function()

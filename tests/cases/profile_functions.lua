@@ -5,7 +5,7 @@ local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 require('cinch').setup({
   confirm = false,
   stats = { profile = 'functions' },
-  spec = {
+  specs = {
     {
       {
         H.src('beta.nvim'),

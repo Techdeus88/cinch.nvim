@@ -3,7 +3,7 @@ local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 
 require('cinch').setup({
   confirm = false,
-  spec = {
+  specs = {
     { { H.src('delta.nvim'), load = 'now', keys = { { 'gX', '<Cmd>let g:gx = 1<CR>', desc = 'x' } } } },
   },
 })

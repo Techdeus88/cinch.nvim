@@ -7,7 +7,7 @@ local gamma_src, gamma_dir = H.own('gamma')
 require('cinch').setup({
   confirm = false,
   features = {},
-  spec = { { { H.src('alpha.nvim') }, { H.src('beta.nvim'), cmd = 'BetaGo' }, { gamma_src }, { H.src('missing') } } },
+  specs = { { { H.src('alpha.nvim') }, { H.src('beta.nvim'), cmd = 'BetaGo' }, { gamma_src }, { H.src('missing') } } },
 })
 
 H.after_startup(function()

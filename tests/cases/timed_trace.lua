@@ -10,7 +10,7 @@ end
 
 cinch.setup({
   confirm = false,
-  spec = {
+  specs = {
     { H.src('alpha.nvim'), load = 'now', config = cinch.time('alpha config', function()
       deep()
     end) },

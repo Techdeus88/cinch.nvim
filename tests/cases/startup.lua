@@ -11,7 +11,7 @@ vim.api.nvim_create_autocmd('User', {
 
 require('cinch').setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       {
         H.src('early'),

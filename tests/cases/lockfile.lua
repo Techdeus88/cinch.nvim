@@ -15,7 +15,7 @@ vim.fn.confirm = function()
   return 1
 end
 
-require('cinch').setup({ confirm = false, spec = { { { H.src('alpha.nvim') } } } })
+require('cinch').setup({ confirm = false, specs = { { { H.src('alpha.nvim') } } } })
 
 H.after_startup(function()
   H.eq(prompts, 0, 'no install prompt with confirm = false')

@@ -16,5 +16,5 @@ end, spec.collect({ 'plugins' }, { file = 'init.lua' }))
 H.eq(srcs, { 'owner/top', 'owner/mine' }, 'only the config folder is read, plugins.lua first')
 H.eq(spec.collect({ 'nothing.here' }, { file = 'init.lua' }), {}, 'a root with no files reads nothing')
 
-require('cinch').setup({ confirm = false, features = {}, spec = {} })
+require('cinch').setup({ confirm = false, features = {}, specs = {} })
 H.after_startup(function() end)

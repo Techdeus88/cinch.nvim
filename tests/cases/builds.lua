@@ -36,7 +36,7 @@ end)
 
 require('cinch').setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       { H.src('alpha.nvim'), build = 'echo shell-out && touch built.txt' },
       {

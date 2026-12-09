@@ -4,7 +4,7 @@ local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 
 require('cinch').setup({
   confirm = false,
-  spec = { { { H.src('cargo'), event = 'BufReadPost' } } },
+  specs = { { { H.src('cargo'), event = 'BufReadPost' } } },
 })
 
 H.after_startup(function()

@@ -11,7 +11,7 @@ local finish ---@type function
 cinch.setup({
   confirm = false,
   features = {},
-  spec = {
+  specs = {
     {
       {
         H.src('alpha.nvim'),

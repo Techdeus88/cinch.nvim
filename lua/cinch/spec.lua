@@ -637,16 +637,49 @@ local function files(root)
   return res
 end
 
+--- Roots as one flat list. `import` names more roots, the lazy.nvim way: on the list,
+--- `{ import = 'plugins' }` or `{ import = { 'plugins', 'lang' } }`, or as an item of it
+--- beside other roots and inline specs. Imported roots come first, then the items.
+---@param roots string|table
+---@param origin cinch.Origin
+---@return (string|table)[]
+local function flatten(roots, origin)
+  if type(roots) == 'string' then
+    return { roots }
+  end
+  local out = {}
+  local function import(value)
+    local list = type(value) == 'string' and { value } or value
+    if type(list) ~= 'table' then
+      local msg = '%s: `import` takes a module path or a list of them, got %s'
+      return events.report(msg:format(origin.file, type(value)), vim.log.levels.ERROR)
+    end
+    for _, r in ipairs(list) do
+      out[#out + 1] = r
+    end
+  end
+  if roots.import ~= nil then
+    import(roots.import)
+  end
+  for _, r in ipairs(roots) do
+    -- An import, not a spec: it names no plugin of its own.
+    if type(r) == 'table' and r.import ~= nil and r[1] == nil and r.src == nil and r.dir == nil then
+      import(r.import)
+    else
+      out[#out + 1] = r
+    end
+  end
+  return out
+end
+
 --- Read every spec under `roots`. A table root is a spec or a list of them, taken as-is.
---- One root can be given bare: `spec = 'plugins'`.
----@param roots string|(string|table)[]
+--- One root can be given bare: `specs = 'plugins'`; `import` names roots too.
+---@param roots string|(string|table)[]|{ import?: string|string[] }
 ---@param origin cinch.Origin where inline tables come from
 ---@return cinch.Entry[]
 function M.collect(roots, origin)
   local out = {}
-  if type(roots) == 'string' then
-    roots = { roots }
-  end
+  roots = flatten(roots, origin)
   for _, root in ipairs(roots) do
     if type(root) == 'table' then
       push(out, root, origin)

@@ -7,7 +7,7 @@ require('cinch').setup({
   confirm = false,
   -- Without the window, which a failed load opens over the buffer.
   features = {},
-  spec = {
+  specs = {
     {
       {
         H.src('delta.nvim'),

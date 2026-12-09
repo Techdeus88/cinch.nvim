@@ -4,7 +4,7 @@
 -- you set yourself is left alone, and each way of loading keeps its own color.
 local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 
-require('cinch').setup({ confirm = false, spec = {} })
+require('cinch').setup({ confirm = false, specs = {} })
 
 H.after_startup(function()
   local canvas = require('cinch.features.ui.canvas')

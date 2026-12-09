@@ -47,7 +47,7 @@ end
 require('cinch').setup({
   confirm = false,
   extensions = { fetched = { a = 1 }, onrtp = {}, nope = {} },
-  spec = { { { H.src('alpha.nvim') } } },
+  specs = { { { H.src('alpha.nvim') } } },
 })
 
 H.after_startup(function()

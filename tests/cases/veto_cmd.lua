@@ -9,7 +9,7 @@ require('cinch.events').on('LoadPre', function(d)
   end
 end)
 
-require('cinch').setup({ confirm = false, spec = { { { H.src('cmdy'), cmd = 'CmdyGo' } } } })
+require('cinch').setup({ confirm = false, specs = { { { H.src('cmdy'), cmd = 'CmdyGo' } } } })
 
 H.after_startup(function()
   local ok = pcall(vim.cmd, 'CmdyGo')

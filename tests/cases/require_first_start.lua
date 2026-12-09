@@ -6,7 +6,7 @@ cinch.ui_coming = function()
   return true
 end
 
-cinch.setup({ confirm = false, features = {}, spec = { { { H.src('modly'), cmd = 'ModlyGo' } } } })
+cinch.setup({ confirm = false, features = {}, specs = { { { H.src('modly'), cmd = 'ModlyGo' } } } })
 
 local ok, err = pcall(require, 'modly')
 H.eq(ok, false, 'not on disk yet')

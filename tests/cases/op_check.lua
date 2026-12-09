@@ -7,7 +7,7 @@ local alpha_src, alpha_dir = H.own('alpha.nvim')
 local beta_src = H.own('beta.nvim')
 local gamma_src, gamma_dir = H.own('gamma')
 
-require('cinch').setup({ confirm = false, spec = { { { alpha_src }, { beta_src, cmd = 'BetaGo' }, { gamma_src } } } })
+require('cinch').setup({ confirm = false, specs = { { { alpha_src }, { beta_src, cmd = 'BetaGo' }, { gamma_src } } } })
 
 H.after_startup(function()
   local u, ui = require('cinch.features.updates'), require('cinch.features.ui')

@@ -10,7 +10,7 @@ end)
 cinch.setup({
   confirm = false,
   features = {},
-  spec = { { { H.src('alpha.nvim'), cmd = 'AlphaCmd', build = 'true' } } },
+  specs = { { { H.src('alpha.nvim'), cmd = 'AlphaCmd', build = 'true' } } },
 })
 
 H.after_startup(function()

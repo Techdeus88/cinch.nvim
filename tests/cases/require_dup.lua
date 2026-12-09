@@ -6,7 +6,7 @@ local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 
 require('cinch').setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       { H.src('dup-first'), cmd = 'DupOne', enabled = H.phase == 1 },
       { H.src('dup-second'), cmd = 'DupTwo' },

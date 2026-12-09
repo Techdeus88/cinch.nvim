@@ -5,7 +5,7 @@ local cinch = require('cinch')
 
 cinch.setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       -- Off, with a dependency that has one of its own.
       { H.src('alpha.nvim'), enabled = false, deps = { { H.src('beta.nvim'), deps = { H.src('gamma') } } } },

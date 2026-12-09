@@ -13,7 +13,7 @@ end)
 require('cinch').setup({
   confirm = false,
   features = {},
-  spec = {
+  specs = {
     {
       {
         H.src('delta.nvim'),

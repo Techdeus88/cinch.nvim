@@ -1,7 +1,7 @@
 -- pack.rev: the commit a plugin is on, whether HEAD is detached, names a branch whose
 -- ref is loose, or names a branch whose ref is packed.
 local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
-require('cinch').setup({ confirm = false, spec = { { { H.src('alpha.nvim') } } } })
+require('cinch').setup({ confirm = false, specs = { { { H.src('alpha.nvim') } } } })
 
 H.after_startup(function()
   local pack = require('cinch.pack')

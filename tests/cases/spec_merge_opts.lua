@@ -8,7 +8,7 @@ local order = {}
 
 require('cinch').setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       -- Table, then a function that fills in what it is given.
       { H.src('alpha.nvim'), load = 'now', config = noop, opts = { a = 1, nested = { x = 1 } } },

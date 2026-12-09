@@ -13,7 +13,7 @@ cinch.trigger('on_flag', {
 
 cinch.setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       { H.src('alpha.nvim'), cmd = 'AlphaCmd' },
       {

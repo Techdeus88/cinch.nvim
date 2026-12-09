@@ -9,7 +9,7 @@ local delta_src, delta_dir = H.own('delta.nvim')
 
 require('cinch').setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       { alpha_src },
       { beta_src, cmd = 'BetaGo' },

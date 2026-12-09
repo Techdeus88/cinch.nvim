@@ -3,7 +3,7 @@
 local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 local cinch, handler = require('cinch'), require('cinch.handler')
 
-cinch.setup({ confirm = false, features = {}, spec = { { { H.src('beta.nvim') } } } })
+cinch.setup({ confirm = false, features = {}, specs = { { { H.src('beta.nvim') } } } })
 
 H.after_startup(function()
   H.eq(handler.ui_coming({ 'nvim' }, 0), true, 'a plain start')

@@ -9,7 +9,7 @@ local specs = { { H.src('alpha.nvim') } }
 if phase == 1 then
   specs[#specs + 1] = { H.src('delta.nvim') }
 end
-require('cinch').setup({ confirm = false, spec = { specs } })
+require('cinch').setup({ confirm = false, specs = { specs } })
 
 local prompts = 0
 ---@diagnostic disable-next-line: duplicate-set-field

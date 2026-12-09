@@ -3,7 +3,7 @@
 -- --progress and keeps what they print about it from vim.pack.
 local H = dofile(vim.env.CINCH_ROOT .. '/tests/helpers.lua')
 
-require('cinch').setup({ confirm = false, spec = { { H.src('alpha.nvim') } } })
+require('cinch').setup({ confirm = false, specs = { { H.src('alpha.nvim') } } })
 
 H.after_startup(function()
   local progress = require('cinch.progress')

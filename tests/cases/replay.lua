@@ -20,7 +20,7 @@ vim.list_extend(specs, {
   { H.src('alpha.nvim'), cmd = 'AlphaCmd' },
   { H.src('opy'), keys = { { 'L', mode = 'o' } } },
 })
-require('cinch').setup({ confirm = false, spec = { specs } })
+require('cinch').setup({ confirm = false, specs = { specs } })
 
 H.after_startup(function()
   vim.api.nvim_exec_autocmds('User', { pattern = 'SharedGo' })

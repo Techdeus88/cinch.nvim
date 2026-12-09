@@ -6,7 +6,7 @@ local api = vim.api
 local beta_src, beta_dir = H.own('beta.nvim')
 require('cinch').setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       { H.src('alpha.nvim'), opts = { style = 'night' } },
       { beta_src },

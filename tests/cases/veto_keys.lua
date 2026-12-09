@@ -9,7 +9,7 @@ require('cinch.events').on('LoadPre', function(d)
   end
 end)
 
-require('cinch').setup({ confirm = false, spec = { { { H.src('delta.nvim'), keys = { 'gD' } } } } })
+require('cinch').setup({ confirm = false, specs = { { { H.src('delta.nvim'), keys = { 'gD' } } } } })
 
 H.after_startup(function()
   vim.api.nvim_feedkeys('gD', 'x', false)

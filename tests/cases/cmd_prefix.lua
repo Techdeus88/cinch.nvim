@@ -25,7 +25,7 @@ if H.phase == 6 then
   cinch.add(specs, { confirm = false })
 else
   local prefix = ({ 'Pack', 'Pack2', 'not-valid', 'Taken', nil })[H.phase]
-  cinch.setup({ confirm = false, cmd_prefix = prefix, spec = { specs } })
+  cinch.setup({ confirm = false, cmd_prefix = prefix, specs = { specs } })
 end
 
 H.after_startup(function()

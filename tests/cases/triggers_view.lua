@@ -6,7 +6,7 @@ local api = vim.api
 
 require('cinch').setup({
   confirm = false,
-  spec = {
+  specs = {
     {
       { H.src('alpha.nvim'), cmd = 'AlphaCmd', event = 'BufReadPre' },
       { H.src('beta.nvim'), event = 'User BetaGo' },
